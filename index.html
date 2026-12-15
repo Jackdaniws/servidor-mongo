@@ -1908,7 +1908,7 @@
   <div class="user-modal-overlay" id="passwordManagerModal" role="dialog" aria-modal="true" aria-labelledby="passwordManagerTitle">
     <div class="user-modal-card">
       <div class="user-modal-header">
-        <h2 id="passwordManagerTitle">🔐 Alterar senha de usuário</h2>
+        <h2 id="passwordManagerTitle">👥 Gerenciar usuários</h2>
         <button type="button" class="btn-close-modal" onclick="closePasswordManager()" title="Fechar">✕</button>
       </div>
       <div class="user-modal-body">
@@ -1916,7 +1916,7 @@
         <form class="login-form" id="passwordChangeForm" onsubmit="handlePasswordChange(event)">
           <div class="form-group">
             <label for="passwordTargetUser">Usuário *</label>
-            <select id="passwordTargetUser" required>
+            <select id="passwordTargetUser" onchange="updateDeleteUserButton()" required>
               <option value="">Selecione um usuário</option>
             </select>
           </div>
@@ -1933,6 +1933,11 @@
             <button type="submit" class="btn-primary" id="changePasswordBtn">Salvar nova senha</button>
           </div>
         </form>
+        <div style="border-top:1px solid var(--border-light);padding-top:16px;margin-top:4px;">
+          <div class="section-label">Excluir usuário</div>
+          <p style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">A exclusão é permanente. Você não pode excluir sua própria conta nem o último usuário ADM.</p>
+          <button type="button" class="btn-outline" id="deleteUserBtn" style="color:#b91c1c;border-color:#fecaca;" onclick="deleteSelectedUser()" disabled>🗑️ Excluir usuário selecionado</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1958,7 +1963,7 @@
           <strong id="userNameLabel">Operador Expedição</strong>
           <span id="userRoleLabel">OPERACIONAL</span>
         </div>
-        <button type="button" class="btn-outline" id="managePasswordsBtn" style="display:none;" onclick="openPasswordManager()">🔐 Senhas</button>
+        <button type="button" class="btn-outline" id="managePasswordsBtn" style="display:none;" onclick="openPasswordManager()">👥 Usuários</button>
         <button type="button" class="btn-logout" onclick="handleLogout()" title="Encerrar sessão">Sair</button>
       </div>
     </div>
@@ -2420,6 +2425,7 @@
           option.textContent = user.name + " (@" + user.username + ") — " + user.role;
           select.appendChild(option);
         });
+        updateDeleteUserButton();
         if (!data.users.length) showPasswordManagerError("Não há usuários cadastrados.");
       } catch (err) {
         select.innerHTML = '<option value="">Selecione um usuário</option>';
@@ -2431,6 +2437,56 @@
       document.getElementById("passwordManagerModal").classList.remove("active");
       document.getElementById("passwordChangeForm").reset();
       showPasswordManagerError("");
+    }
+
+    function updateDeleteUserButton() {
+      const select = document.getElementById("passwordTargetUser");
+      const button = document.getElementById("deleteUserBtn");
+      if (!select || !button) return;
+      button.disabled = !select.value || select.value === currentUser?.username;
+    }
+
+    async function deleteSelectedUser() {
+      if (!isAdmin()) {
+        showPasswordManagerError("Apenas ADM pode excluir usuários.");
+        return;
+      }
+      const select = document.getElementById("passwordTargetUser");
+      const username = select.value;
+      if (!username) {
+        showPasswordManagerError("Selecione um usuário para excluir.");
+        return;
+      }
+      if (username === currentUser?.username) {
+        showPasswordManagerError("Você não pode excluir a própria conta.");
+        updateDeleteUserButton();
+        return;
+      }
+      if (!window.confirm("Excluir permanentemente o usuário @" + username + "? Essa pessoa perderá o acesso ao sistema. Esta ação não pode ser desfeita.")) return;
+
+      const button = document.getElementById("deleteUserBtn");
+      button.disabled = true;
+      showPasswordManagerError("");
+      try {
+        const res = await fetch(ADMIN_USERS_URL + "/" + encodeURIComponent(username), { method: "DELETE" });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          closePasswordManager();
+          showLoginScreen("Sua sessão expirou. Faça login novamente.");
+          return;
+        }
+        if (!res.ok || !data.ok) throw new Error(data.error || "Não foi possível excluir o usuário.");
+        const option = Array.from(select.options).find(item => item.value === username);
+        if (option) option.remove();
+        document.getElementById("passwordChangeForm").reset();
+        updateDeleteUserButton();
+        showPasswordManagerError("");
+        showToast("Usuário @" + username + " excluído.", false);
+      } catch (err) {
+        showPasswordManagerError(err.message || "Erro ao excluir usuário.");
+      } finally {
+        updateDeleteUserButton();
+      }
     }
 
     async function handlePasswordChange(event) {
