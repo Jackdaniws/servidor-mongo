@@ -132,6 +132,8 @@ def list_records():
                 "deposit_2": document.get("tanque2Cm"),
                 "deposit_3": document.get("tanque3Cm"),
             },
+            "total_liters": document.get("totalLitros", 0),
+            "total_kg": document.get("totalQuilos", 0),
             "tankinho_1": document.get("tanquinho1Estado", "—"),
             "tankinho_2": document.get("tanquinho2Estado", "—"),
             "beater": document.get("batedorEstado", "—"),
@@ -160,25 +162,59 @@ def save_record():
         except (TypeError, ValueError):
             return None
 
+    tankinho_values = {"cheio": 3000, "metade": 1500, "vazio": 0, "": 0}
+    beater_values = {"cheio": 5000, "acima_do_meio": 4000, "meio": 2500, "abaixo_do_meio": 1500, "vazio": 0, "": 0}
+
+    def required_number(value, field_name):
+        if value is None or str(value).strip() == "":
+            return 0.0
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"O campo {field_name} deve conter somente números.")
+        if number < 0:
+            raise ValueError(f"O campo {field_name} não pode ser negativo.")
+        return number
+
+    try:
+        tank1_cm = required_number(data.get("deposit_1"), "Depósito 1")
+        tank2_cm = required_number(data.get("deposit_2"), "Depósito 2")
+        tank3_cm = required_number(data.get("deposit_3"), "Depósito 3")
+        outside_liters = required_number(data.get("outside_volume"), "IBC ou Sebo fora do estoque")
+    except ValueError as error:
+        return jsonify({"ok": False, "error": str(error)}), 400
+
+    tankinho1_state = str(data.get("tankinho_1", "")).strip().lower()
+    tankinho2_state = str(data.get("tankinho_2", "")).strip().lower()
+    beater_state = str(data.get("beater", "")).strip().lower()
+    if tankinho1_state not in tankinho_values or tankinho2_state not in tankinho_values or beater_state not in beater_values:
+        return jsonify({"ok": False, "error": "Seleção de nível inválida."}), 400
+
+    tankinho1_liters = tankinho_values[tankinho1_state]
+    tankinho2_liters = tankinho_values[tankinho2_state]
+    beater_liters = beater_values[beater_state]
+    total_liters = (tank1_cm * 131) + (tank2_cm * 115) + (tank3_cm * 145) + tankinho1_liters + tankinho2_liters + beater_liters + outside_liters
+    total_kg = total_liters * 0.83
+
     record = {
         "colaborador": user["name"],
         "dataHora": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
-        "tanque1Cm": optional_number(data.get("deposit_1")),
-        "tanque2Cm": optional_number(data.get("deposit_2")),
-        "tanque3Cm": optional_number(data.get("deposit_3")),
-        "tanquinho1Litros": None,
-        "tanquinho2Litros": None,
-        "batedorLitros": None,
-        "ibcLitros": None,
-        "totalLitros": None,
-        "totalQuilos": None,
+        "tanque1Cm": tank1_cm,
+        "tanque2Cm": tank2_cm,
+        "tanque3Cm": tank3_cm,
+        "tanquinho1Litros": tankinho1_liters,
+        "tanquinho2Litros": tankinho2_liters,
+        "batedorLitros": beater_liters,
+        "ibcLitros": outside_liters,
+        "totalLitros": round(total_liters, 2),
+        "totalQuilos": round(total_kg, 2),
         "titulo": "Registro de Estoque Diário",
         "mensagem": str(data.get("observations", "")).strip()[:2500],
         "tanquinho1Estado": str(data.get("tankinho_1", "")).strip()[:40],
         "tanquinho2Estado": str(data.get("tankinho_2", "")).strip()[:40],
         "batedorEstado": str(data.get("beater", "batedor_1"))[:40],
-        "ibecSeboForaEstoque": str(data.get("outside_volume", "")).strip()[:100],
-        "ibecSeboUnidade": str(data.get("outside_unit", "kg"))[:20],
+        "ibecSeboForaEstoque": outside_liters,
+        "ibecSeboUnidade": "litros",
         "observacoes": str(data.get("observations", "")).strip()[:2500],
         "origem": "servidor-sebo",
     }
