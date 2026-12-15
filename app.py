@@ -384,6 +384,29 @@ def api_list_notifications():
     return jsonify({"ok": True, "notifications": items}), 200
 
 
+@app.route("/api/programacao-carregamento", methods=["GET"])
+def api_programacao_carregamento():
+    user = usuario_autenticado()
+    if not user:
+        return jsonify({"ok": False, "error": "Não autenticado."}), 401
+
+    programacoes = db["programacao_carregamento"]
+    documents = programacoes.find(
+        {"ordem_pedido": {"$nin": ["", None]}},
+        {
+            "_id": 1,
+            "ordem_pedido": 1,
+            "produto": 1,
+            "cliente": 1,
+            "destino": 1,
+            "data_embarque": 1,
+        },
+    ).sort([("data_embarque", ASCENDING), ("ordem_pedido", ASCENDING)])
+
+    orders = [serializar_doc(document) for document in documents]
+    return jsonify({"ok": True, "orders": orders}), 200
+
+
 @app.route("/api/shipments", methods=["GET", "POST"])
 def api_shipments():
     user = usuario_autenticado()
