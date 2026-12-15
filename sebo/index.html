@@ -228,7 +228,7 @@ body{background:linear-gradient(180deg,#eaf0f3 0,#f4f6f7 300px);font-family:Inte
       </div>
     </div>
 
-    <div class="section-title">6. TOTAL DO ESTOQUE</div>
+    <div class="section-title">5. TOTAL DO ESTOQUE</div>
     <div class="stock-total-card" aria-live="polite">
       <div class="stock-kg-label">TOTAL EM QUILOS</div>
       <div class="stock-kg-value" id="totalKg">0,00 kg</div>
@@ -286,7 +286,7 @@ document.querySelectorAll(".level-dropdown").forEach(dropdown=>{
     });
   });
 });
-function resetStockForm(){
+function resetStockForm(preserveMessage=false){
   $("stockForm").reset();
   document.querySelectorAll(".level-dropdown").forEach(dropdown=>{
     dropdown.open=false;
@@ -294,12 +294,11 @@ function resetStockForm(){
   });
   $("recordDate").value=localDate();
   $("metaDate").textContent=fmtDate(localDate());
-  $("formMessage").textContent="";
-  $("formMessage").style.color="";
+  if(!preserveMessage){$("formMessage").textContent="";$("formMessage").style.color="";}
   calculateStock();
 }
 $("clearBtn").addEventListener("click",resetStockForm);
-$("stockForm").addEventListener("submit",async e=>{e.preventDefault();const tank1=document.querySelector('input[name="tankinho1_state"]:checked')?.value||"";const tank2=document.querySelector('input[name="tankinho2_state"]:checked')?.value||"";const beater=document.querySelector('input[name="beater"]:checked')?.value||"";const totals=calculateStock();const payload={date:$("recordDate").value,deposit_1:$("deposit1").value,deposit_2:$("deposit2").value,deposit_3:$("deposit3").value,tankinho_1:tank1,tankinho_2:tank2,beater,outside_volume:$("outsideVolume").value,outside_unit:"litros",observations:$("observations").value,};$("formMessage").textContent="Salvando no banco...";try{await api("/api/estoque",{method:"POST",body:JSON.stringify(payload)});$("formMessage").style.color="#18836c";$("formMessage").textContent="Registro salvo com sucesso!";resetStockForm();await loadRecords()}catch(err){$("formMessage").style.color="#b23b43";$("formMessage").textContent=err.message}});
+$("stockForm").addEventListener("submit",async e=>{e.preventDefault();const tank1=document.querySelector('input[name="tankinho1_state"]:checked')?.value||"";const tank2=document.querySelector('input[name="tankinho2_state"]:checked')?.value||"";const beater=document.querySelector('input[name="beater"]:checked')?.value||"";calculateStock();const payload={date:$("recordDate").value,deposit_1:$("deposit1").value,deposit_2:$("deposit2").value,deposit_3:$("deposit3").value,tankinho_1:tank1,tankinho_2:tank2,beater,outside_volume:$("outsideVolume").value,outside_unit:"litros",observations:$("observations").value,};$("formMessage").textContent="Salvando no banco...";try{await api("/api/estoque",{method:"POST",body:JSON.stringify(payload)});$("formMessage").style.color="#18836c";$("formMessage").textContent="Registro salvo com sucesso!";resetStockForm(true);await loadRecords()}catch(err){$("formMessage").style.color="#b23b43";$("formMessage").textContent=err.message}});
 async function loadRecords(){try{const data=await api("/api/estoque");const list=$("recordsList");if(!data.records.length){list.textContent="Nenhum registro encontrado.";return}list.innerHTML=data.records.slice(0,8).map(r=>'<div class="record"><div><strong>'+esc(r.operator)+'</strong><br><span>'+esc(fmtDate(r.date))+'</span></div><div>'+esc(r.deposit_levels_cm?.deposit_1||"—")+' / '+esc(r.deposit_levels_cm?.deposit_2||"—")+' / '+esc(r.deposit_levels_cm?.deposit_3||"—")+' cm</div></div>').join("")}catch(err){$("recordsList").textContent=err.message}}
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 (async()=>{try{const data=await api("/api/auth/me");showApp(data.user)}catch{showLogin()}})();
