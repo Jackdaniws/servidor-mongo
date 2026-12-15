@@ -2,25 +2,24 @@ package br.com.servidormonitor;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
-import android.view.Gravity;
 import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.Spinner;
 import android.widget.TextView;
-import androidx.work.Constraints;
-import androidx.work.ExistingPeriodicWorkPolicy;
-import androidx.work.NetworkType;
-import androidx.work.PeriodicWorkRequest;
+import androidx.core.content.ContextCompat;
+import androidx.work.OneTimeWorkRequest;
 import androidx.work.WorkManager;
-import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends Activity {
     private TextView status;
-    private static final String WORK = "monitor-servidores";
+    private Spinner interval;
+    private static final int[] MINUTES = {1, 2, 5, 10, 15};
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
@@ -42,26 +41,43 @@ public class MainActivity extends Activity {
         subtitle.setText("Acompanhamento dos seus serviços Render");
         subtitle.setTextSize(15);
         subtitle.setTextColor(0xFF52636B);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
-        sp.bottomMargin = 28;
-        root.addView(subtitle, sp);
+        root.addView(subtitle);
+
+        TextView label = new TextView(this);
+        label.setText("\nIntervalo entre verificações:");
+        label.setTextSize(16);
+        label.setTextColor(0xFF24343C);
+        root.addView(label);
+
+        interval = new Spinner(this);
+        String[] options = {"1 minuto", "2 minutos", "5 minutos (recomendado)", "10 minutos", "15 minutos"};
+        interval.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, options));
+        interval.setSelection(2);
+        root.addView(interval, new LinearLayout.LayoutParams(-1, -2));
 
         status = new TextView(this);
-        status.setTextSize(16);
+        status.setTextSize(15);
         status.setTextColor(0xFF24343C);
-        status.setPadding(0, 12, 0, 28);
+        status.setPadding(0, 24, 0, 24);
         root.addView(status);
 
         Button start = new Button(this);
-        start.setText("Ativar verificações automáticas");
+        start.setText("Ativar monitoramento");
         root.addView(start, new LinearLayout.LayoutParams(-1, -2));
-        start.setOnClickListener(v -> schedule());
+        start.setOnClickListener(v -> {
+            int minutes = MINUTES[interval.getSelectedItemPosition()];
+            getSharedPreferences("monitor", MODE_PRIVATE).edit()
+                .putInt("interval_minutes", minutes).putBoolean("enabled", true).apply();
+            Intent intent = new Intent(this, MonitorService.class).setAction(MonitorService.ACTION_START);
+            ContextCompat.startForegroundService(this, intent);
+            refresh();
+        });
 
         Button stop = new Button(this);
-        stop.setText("Desativar verificações");
+        stop.setText("Desativar monitoramento");
         root.addView(stop, new LinearLayout.LayoutParams(-1, -2));
         stop.setOnClickListener(v -> {
-            WorkManager.getInstance(this).cancelUniqueWork(WORK);
+            stopService(new Intent(this, MonitorService.class));
             getSharedPreferences("monitor", MODE_PRIVATE).edit().putBoolean("enabled", false).apply();
             refresh();
         });
@@ -70,34 +86,28 @@ public class MainActivity extends Activity {
         check.setText("Verificar agora");
         root.addView(check, new LinearLayout.LayoutParams(-1, -2));
         check.setOnClickListener(v -> {
-            WorkManager.getInstance(this).enqueue(
-                new androidx.work.OneTimeWorkRequest.Builder(MonitorWorker.class).build());
-            status.setText("Verificação solicitada. Confira a notificação em instantes.");
+            WorkManager.getInstance(this).enqueue(new OneTimeWorkRequest.Builder(MonitorWorker.class).build());
+            status.setText("Verificação solicitada. O resultado chegará em uma notificação.");
         });
 
         TextView note = new TextView(this);
-        note.setText("\nO Android agenda verificações em segundo plano com intervalo mínimo de 15 minutos. O horário pode variar conforme bateria e uso do aparelho. O Render pode continuar suspendendo serviços gratuitos; este app não garante que eles permaneçam acordados.");
+        note.setText("\nEnquanto ativo, o aplicativo mantém uma notificação permanente. O Android pode encerrar serviços em situações excepcionais; mantenha o app permitido nas configurações de bateria. O monitoramento não garante que o Render gratuito deixe de suspender os servidores.");
         note.setTextSize(13);
         note.setTextColor(0xFF5A6870);
         root.addView(note);
-        setContentView(root);
-        refresh();
-    }
 
-    private void schedule() {
-        Constraints c = new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
-        PeriodicWorkRequest request = new PeriodicWorkRequest.Builder(MonitorWorker.class, 15, TimeUnit.MINUTES)
-            .setConstraints(c).build();
-        WorkManager.getInstance(this).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request);
-        getSharedPreferences("monitor", MODE_PRIVATE).edit().putBoolean("enabled", true).apply();
+        setContentView(root);
+        int saved = getSharedPreferences("monitor", MODE_PRIVATE).getInt("interval_minutes", 5);
+        for (int i = 0; i < MINUTES.length; i++) if (MINUTES[i] == saved) interval.setSelection(i);
         refresh();
     }
 
     private void refresh() {
         boolean active = getSharedPreferences("monitor", MODE_PRIVATE).getBoolean("enabled", false);
-        String last = getSharedPreferences("monitor", MODE_PRIVATE)
-            .getString("last", "ainda não verificado");
-        status.setText((active ? "Monitoramento automático: ativado." : "Monitoramento automático: desativado.")
-            + "\\nÚltimo resultado: " + last);
+        String last = getSharedPreferences("monitor", MODE_PRIVATE).getString("last", "ainda não verificado");
+        status.setText((active ? "Monitoramento: ativado." : "Monitoramento: desativado.")
+            + "\nÚltimo resultado: " + last);
     }
+
+    @Override protected void onResume() { super.onResume(); if (status != null) refresh(); }
 }
