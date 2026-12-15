@@ -2155,7 +2155,6 @@
     const AUTH_LOGIN_URL = "/api/auth/login";
     const AUTH_LOGOUT_URL = "/api/auth/logout";
     const AUTH_USERS_URL = "/api/auth/users";
-    const USER_GATE_PASS = "D1061266";
 
     function getStorageLabel() {
       const host = window.location.hostname;
@@ -2378,8 +2377,8 @@
       const enteredGate = document.getElementById("gatePasswordInput").value;
       const errEl = document.getElementById("createUserError");
 
-      if (enteredGate !== USER_GATE_PASS) {
-        errEl.textContent = "Senha para criar usuário incorreta.";
+      if (!enteredGate) {
+        errEl.textContent = "Informe a senha de liberação.";
         errEl.classList.add("show");
         document.getElementById("gatePasswordInput").focus();
         return;
@@ -3165,6 +3164,7 @@
             <button class="btn-outline" onclick="openReportForShipment('${escapeAttr(s.id)}')">📄 Relatório</button>
             ${isFinished ? `<button class="btn-outline" onclick="switchView('history')">📦 Ver no Histórico</button>` : ""}
             <button class="btn-outline" onclick="window.print()">🖨️ Imprimir Ficha</button>
+            \${adminUser ? \`<button class="btn-outline" style="color:#b91c1c;border-color:#fecaca;" onclick="deleteShipment('\${escapeAttr(s.id)}')">🗑️ Apagar carregamento</button>\` : ""}
           </div>
         </div>
 
@@ -3220,6 +3220,40 @@
           </section>
         </div>
       `;
+    }
+
+    async function deleteShipment(id) {
+      if (!isAdmin()) {
+        showToast("Apenas ADM pode apagar carregamentos.", false);
+        return;
+      }
+
+      const shipment = shipments.find(item => String(item.id) === String(id));
+      if (!shipment) return;
+      const confirmed = window.confirm(\`Apagar permanentemente o carregamento #\${shipment.id} (\${shipment.cavalo || "sem placa"})? Esta ação não pode ser desfeita.\`);
+      if (!confirmed) return;
+
+      try {
+        const res = await fetch(\`\${API_URL}/\${encodeURIComponent(String(id))}\`, { method: "DELETE" });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          showLoginScreen("Sua sessão expirou. Faça login novamente.");
+          return;
+        }
+        if (!res.ok) {
+          showToast(data.error || "Não foi possível apagar o carregamento.", false);
+          return;
+        }
+
+        shipments = shipments.filter(item => String(item.id) !== String(id));
+        if (String(selectedId) === String(id)) selectedId = shipments[0]?.id || null;
+        lastSavedShipmentsSnapshot = JSON.parse(JSON.stringify(shipments));
+        lastActionBackup = null;
+        renderAllViews();
+        showToast(\`Carregamento #\${id} apagado.\`, false);
+      } catch (err) {
+        showToast("Erro de conexão ao apagar o carregamento.", false);
+      }
     }
 
     async function reopenFinishedShipment(id) {
