@@ -131,6 +131,18 @@ body{background:linear-gradient(180deg,#eaf0f3 0,#f4f6f7 300px);font-family:Inte
  #stockForm .section-title:nth-of-type(3) + .card .choice-grid{max-width:100%}
 }
 
+
+/* Seletores compactos para os níveis dos tanquinhos e do batedor */
+.level-dropdown{width:100%;max-width:440px;margin:0 auto}
+.level-dropdown summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:11px 14px;border:1px solid #cbd8dd;border-radius:9px;background:#f7fafb;color:#24434e;font-size:13px;font-weight:700;cursor:pointer;user-select:none}
+.level-dropdown summary::-webkit-details-marker{display:none}
+.level-dropdown summary:focus-visible{outline:3px solid #52798755;outline-offset:2px}
+.level-dropdown[open] summary{border-color:#527987;border-radius:9px 9px 0 0;background:#edf4f6}
+.level-dropdown .dropdown-arrow{font-size:18px;line-height:1;transition:transform .18s}
+.level-dropdown[open] .dropdown-arrow{transform:rotate(180deg)}
+.level-dropdown .choice-grid{max-width:none!important;margin:0!important;padding:9px;border:1px solid #d8e1e5;border-top:0;border-radius:0 0 9px 9px;background:#fff}
+.level-dropdown .choice{justify-content:flex-start!important;text-align:left!important;min-height:43px}
+
 </style>
 </head>
 <body>
@@ -163,19 +175,25 @@ body{background:linear-gradient(180deg,#eaf0f3 0,#f4f6f7 300px);font-family:Inte
     <div class="card">
       <div class="field">
         <label>Tanquinho 1</label>
-        <div class="choice-grid list-layout">
-          <label class="choice"><input type="radio" name="tankinho1_state" value="vazio"><span><strong>Vazio</strong></span></label>
-          <label class="choice"><input type="radio" name="tankinho1_state" value="metade"><span><strong>Metade</strong></span></label>
-          <label class="choice"><input type="radio" name="tankinho1_state" value="cheio"><span><strong>Cheio</strong></span></label>
-        </div>
+        <details class="level-dropdown">
+          <summary><span>Selecionar nível</span><span class="dropdown-arrow">⌄</span></summary>
+          <div class="choice-grid list-layout">
+            <label class="choice"><input type="radio" name="tankinho1_state" value="vazio"><span><strong>Vazio</strong></span></label>
+            <label class="choice"><input type="radio" name="tankinho1_state" value="metade"><span><strong>Metade</strong></span></label>
+            <label class="choice"><input type="radio" name="tankinho1_state" value="cheio"><span><strong>Cheio</strong></span></label>
+          </div>
+        </details>
       </div>
       <div class="field" style="margin-top:14px">
         <label>Tanquinho 2</label>
-        <div class="choice-grid list-layout">
-          <label class="choice"><input type="radio" name="tankinho2_state" value="vazio"><span><strong>Vazio</strong></span></label>
-          <label class="choice"><input type="radio" name="tankinho2_state" value="metade"><span><strong>Metade</strong></span></label>
-          <label class="choice"><input type="radio" name="tankinho2_state" value="cheio"><span><strong>Cheio</strong></span></label>
-        </div>
+        <details class="level-dropdown">
+          <summary><span>Selecionar nível</span><span class="dropdown-arrow">⌄</span></summary>
+          <div class="choice-grid list-layout">
+            <label class="choice"><input type="radio" name="tankinho2_state" value="vazio"><span><strong>Vazio</strong></span></label>
+            <label class="choice"><input type="radio" name="tankinho2_state" value="metade"><span><strong>Metade</strong></span></label>
+            <label class="choice"><input type="radio" name="tankinho2_state" value="cheio"><span><strong>Cheio</strong></span></label>
+          </div>
+        </details>
       </div>
     </div>
 
@@ -183,13 +201,16 @@ body{background:linear-gradient(180deg,#eaf0f3 0,#f4f6f7 300px);font-family:Inte
     <div class="card">
       <div class="field">
         <label>Batedor</label>
-        <div class="choice-grid list-layout">
-          <label class="choice"><input type="radio" name="beater" value="cheio"><span><strong>Cheio</strong></span></label>
-          <label class="choice"><input type="radio" name="beater" value="acima_do_meio"><span><strong>Acima do meio</strong></span></label>
-          <label class="choice"><input type="radio" name="beater" value="meio"><span><strong>Meio</strong></span></label>
-          <label class="choice"><input type="radio" name="beater" value="abaixo_do_meio"><span><strong>Abaixo do meio</strong></span></label>
-          <label class="choice"><input type="radio" name="beater" value="vazio"><span><strong>Vazio</strong></span></label>
-        </div>
+        <details class="level-dropdown">
+          <summary><span>Selecionar nível</span><span class="dropdown-arrow">⌄</span></summary>
+          <div class="choice-grid list-layout">
+            <label class="choice"><input type="radio" name="beater" value="cheio"><span><strong>Cheio</strong></span></label>
+            <label class="choice"><input type="radio" name="beater" value="acima_do_meio"><span><strong>Acima do meio</strong></span></label>
+            <label class="choice"><input type="radio" name="beater" value="meio"><span><strong>Meio</strong></span></label>
+            <label class="choice"><input type="radio" name="beater" value="abaixo_do_meio"><span><strong>Abaixo do meio</strong></span></label>
+            <label class="choice"><input type="radio" name="beater" value="vazio"><span><strong>Vazio</strong></span></label>
+          </div>
+        </details>
       </div>
     </div>
 
@@ -225,8 +246,18 @@ function showLogin(){$("appScreen").classList.add("hidden");$("loginScreen").cla
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginMessage").textContent="Verificando acesso...";try{const data=await api("/api/auth/login",{method:"POST",body:JSON.stringify({username:$("username").value,password:$("password").value})});$("password").value="";$("loginMessage").textContent="";showApp(data.user)}catch(err){$("loginMessage").textContent=err.message}});
 $("logoutBtn").addEventListener("click",async()=>{try{await api("/api/auth/logout",{method:"POST",body:"{}"})}finally{showLogin()}});
 $("recordDate").addEventListener("change",()=>$("metaDate").textContent=fmtDate($("recordDate").value));
+document.querySelectorAll(".level-dropdown").forEach(dropdown=>{
+  const summaryText=dropdown.querySelector("summary span");
+  dropdown.querySelectorAll('input[type="radio"]').forEach(input=>{
+    input.addEventListener("change",()=>{
+      const selected=input.closest(".choice").querySelector("strong").textContent;
+      summaryText.textContent=selected;
+      dropdown.open=false;
+    });
+  });
+});
 $("clearBtn").addEventListener("click",()=>{$("stockForm").reset();$("recordDate").value=localDate();$("metaDate").textContent=fmtDate(localDate());$("formMessage").textContent=""});
-$("stockForm").addEventListener("submit",async e=>{e.preventDefault();const tank1=document.querySelector('input[name="tankinho1_state"]:checked')?.value||"";const tank2=document.querySelector('input[name="tankinho2_state"]:checked')?.value||"";const beater=document.querySelector('input[name="beater"]:checked').value;const payload={date:$("recordDate").value,deposit_1:$("deposit1").value,deposit_2:$("deposit2").value,deposit_3:$("deposit3").value,tankinho_1:tank1,tankinho_2:tank2,beater,outside_volume:$("outsideVolume").value,outside_unit:$("outsideUnit").value,observations:$("observations").value,};$("formMessage").textContent="Salvando no banco...";try{await api("/api/estoque",{method:"POST",body:JSON.stringify(payload)});$("formMessage").style.color="#18836c";$("formMessage").textContent="Registro salvo com sucesso!";$("stockForm").reset();$("recordDate").value=localDate();$("metaDate").textContent=fmtDate(localDate());await loadRecords()}catch(err){$("formMessage").style.color="#b23b43";$("formMessage").textContent=err.message}});
+$("stockForm").addEventListener("submit",async e=>{e.preventDefault();const tank1=document.querySelector('input[name="tankinho1_state"]:checked')?.value||"";const tank2=document.querySelector('input[name="tankinho2_state"]:checked')?.value||"";const beater=document.querySelector('input[name="beater"]:checked')?.value||"";const payload={date:$("recordDate").value,deposit_1:$("deposit1").value,deposit_2:$("deposit2").value,deposit_3:$("deposit3").value,tankinho_1:tank1,tankinho_2:tank2,beater,outside_volume:$("outsideVolume").value,outside_unit:$("outsideUnit").value,observations:$("observations").value,};$("formMessage").textContent="Salvando no banco...";try{await api("/api/estoque",{method:"POST",body:JSON.stringify(payload)});$("formMessage").style.color="#18836c";$("formMessage").textContent="Registro salvo com sucesso!";$("stockForm").reset();$("recordDate").value=localDate();$("metaDate").textContent=fmtDate(localDate());await loadRecords()}catch(err){$("formMessage").style.color="#b23b43";$("formMessage").textContent=err.message}});
 async function loadRecords(){try{const data=await api("/api/estoque");const list=$("recordsList");if(!data.records.length){list.textContent="Nenhum registro encontrado.";return}list.innerHTML=data.records.slice(0,8).map(r=>'<div class="record"><div><strong>'+esc(r.operator)+'</strong><br><span>'+esc(fmtDate(r.date))+'</span></div><div>'+esc(r.deposit_levels_cm?.deposit_1||"—")+' / '+esc(r.deposit_levels_cm?.deposit_2||"—")+' / '+esc(r.deposit_levels_cm?.deposit_3||"—")+' cm</div></div>').join("")}catch(err){$("recordsList").textContent=err.message}}
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 (async()=>{try{const data=await api("/api/auth/me");showApp(data.user)}catch{showLogin()}})();
