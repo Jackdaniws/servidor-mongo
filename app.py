@@ -51,6 +51,48 @@ except PyMongoError:
     pass
 
 ALLOWED_ROLES = {"ADM", "QUALIDADE", "OPERACIONAL", "VISITANTE"}
+QUALITY_CONTROLLED_STEP_INDICES = (1, 3, 4)
+
+
+def _step_array_value(document, key, index, default=None):
+    values = document.get(key) if document else None
+    if isinstance(values, list) and len(values) > index:
+        return values[index]
+    return default
+
+
+def quality_controlled_step_changed(existing, incoming):
+    old_step = int((existing or {}).get("currentStep", 0) or 0)
+    new_step = int(incoming.get("currentStep", old_step) or 0)
+
+    for index in QUALITY_CONTROLLED_STEP_INDICES:
+        if (old_step <= index < new_step) or (new_step <= index < old_step):
+            return True
+
+        for key, default in (
+            ("times", None),
+            ("timestamps", None),
+            ("stepNotes", ""),
+        ):
+            old_value = _step_array_value(existing, key, index, default)
+            new_value = _step_array_value(incoming, key, index, default)
+            if old_value != new_value:
+                return True
+
+        old_subinfo = (existing or {}).get("subInfo")
+        new_subinfo = incoming.get("subInfo")
+        if isinstance(old_subinfo, list) and isinstance(new_subinfo, list):
+            if _step_array_value(existing, "subInfo", index) != _step_array_value(incoming, "subInfo", index):
+                return True
+
+    old_data = existing or {}
+    for key in ("rejected", "awaitingLaudos"):
+        if bool(old_data.get(key, False)) != bool(incoming.get(key, False)):
+            return True
+    for key in ("rejectedAt", "rejectedReason"):
+        if old_data.get(key) != incoming.get(key):
+            return True
+    return False
 USER_CREATION_GATE_PASSWORD = os.environ.get("USER_CREATION_GATE_PASSWORD")
 
 
@@ -283,7 +325,8 @@ def api_admin_delete_user(username):
 
 @app.route("/api/shipments", methods=["GET", "POST"])
 def api_shipments():
-    if not usuario_autenticado():
+    user = usuario_autenticado()
+    if not user:
         return jsonify({"ok": False, "error": "Não autenticado."}), 401
 
     if request.method == "GET":
@@ -315,6 +358,8 @@ def api_shipments():
         item.pop("updated_at", None)
         item.pop("_order", None)
         existing = carregamentos.find_one({"id": shipment_id})
+        if user.get("role") not in {"ADM", "QUALIDADE"} and quality_controlled_step_changed(existing, item):
+            return jsonify({"ok": False, "error": "Apenas ADM ou QUALIDADE podem alterar as etapas 2, 4 e 5."}), 403
         if existing:
             stored_data = {key: value for key, value in existing.items() if key not in {"_id", "id", "updated_at", "_order"}}
             if item == stored_data:
