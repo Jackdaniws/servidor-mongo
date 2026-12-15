@@ -1,5 +1,4 @@
 import os
-import hashlib
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
@@ -13,9 +12,10 @@ if not MONGO_URI:
     raise RuntimeError("Configure a variável MONGO_URI no Render para conectar ao mesmo MongoDB Atlas.")
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("FLASK_SECRET_KEY") or hashlib.sha256(
-    ("ingredients-carregamentos-session:" + MONGO_URI).encode("utf-8")
-).digest()
+FLASK_SECRET_KEY = os.environ.get("FLASK_SECRET_KEY")
+if not FLASK_SECRET_KEY or len(FLASK_SECRET_KEY) < 32:
+    raise RuntimeError("Configure FLASK_SECRET_KEY com pelo menos 32 caracteres no Render.")
+app.secret_key = FLASK_SECRET_KEY
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SECURE=True,
@@ -27,9 +27,9 @@ app.config.update(
 client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=8000)
 db = client["meu_app_db"]
 usuarios = db["usuarios"]
-registros = db["registros_estoque_sebo"]
+registros = db["sebo"]
 try:
-    registros.create_index([("created_at", ASCENDING)])
+    registros.create_index([("dataHora", ASCENDING)])
 except PyMongoError:
     pass
 
@@ -106,8 +106,26 @@ def list_records():
     user = authenticated_user()
     if not user:
         return jsonify({"ok": False, "error": "Não autenticado."}), 401
-    documents = registros.find({}, {"_id": 0}).sort("created_at", -1).limit(30)
-    return jsonify({"ok": True, "records": list(documents)})
+    documents = registros.find({}).sort("dataHora", -1).limit(30)
+    records = []
+    for document in documents:
+        records.append({
+            "id": str(document.get("_id", "")),
+            "operator": str(document.get("colaborador", "—")),
+            "date": str(document.get("dataHora", ""))[:10],
+            "shift": str(document.get("turno", "—")),
+            "deposit_levels_cm": {
+                "deposit_1": document.get("tanque1Cm"),
+                "deposit_2": document.get("tanque2Cm"),
+                "deposit_3": document.get("tanque3Cm"),
+            },
+            "tankinho_1": document.get("tanquinho1Estado", "—"),
+            "beater": document.get("batedorEstado", "—"),
+            "outside_stock": document.get("ibecSeboForaEstoque", ""),
+            "observations": document.get("observacoes", document.get("mensagem", "")),
+            "digestor_cheio": bool(document.get("digestorCheio", False)),
+        })
+    return jsonify({"ok": True, "records": records})
 
 
 @app.post("/api/estoque")
@@ -119,26 +137,50 @@ def save_record():
     if not isinstance(data, dict):
         return jsonify({"ok": False, "error": "Dados inválidos."}), 400
 
+    def optional_number(value):
+        if value is None or str(value).strip() == "":
+            return None
+        try:
+            number = float(value)
+            return number if number >= 0 else None
+        except (TypeError, ValueError):
+            return None
+
     record = {
-        "operator": user["name"],
-        "username": user["username"],
-        "date": str(data.get("date", ""))[:10],
-        "shift": str(data.get("shift", "A"))[:10],
-        "deposit_levels_cm": {
-            "deposit_1": str(data.get("deposit_1", "")).strip()[:30],
-            "deposit_2": str(data.get("deposit_2", "")).strip()[:30],
-            "deposit_3": str(data.get("deposit_3", "")).strip()[:30],
-        },
-        "tankinho_1": str(data.get("tankinho_1", "parte_superior"))[:40],
-        "beater": str(data.get("beater", "batedor_1"))[:40],
-        "outside_stock": {
-            "volume": str(data.get("outside_volume", "")).strip()[:100],
-            "unit": str(data.get("outside_unit", "kg"))[:20],
-        },
-        "observations": str(data.get("observations", "")).strip()[:3000],
-        "digestor_cheio": bool(data.get("digestor_cheio", False)),
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "colaborador": user["name"],
+        "dataHora": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "tanque1Cm": optional_number(data.get("deposit_1")),
+        "tanque2Cm": optional_number(data.get("deposit_2")),
+        "tanque3Cm": optional_number(data.get("deposit_3")),
+        "tanquinho1Litros": None,
+        "tanquinho2Litros": None,
+        "batedorLitros": None,
+        "ibcLitros": None,
+        "totalLitros": None,
+        "totalQuilos": None,
+        "titulo": "Registro de Estoque Diário",
+        "mensagem": str(data.get("observations", "")).strip()[:2500],
+        "turno": str(data.get("shift", "A"))[:10],
+        "tanquinho1Estado": str(data.get("tankinho_1", "parte_superior"))[:40],
+        "batedorEstado": str(data.get("beater", "batedor_1"))[:40],
+        "ibecSeboForaEstoque": str(data.get("outside_volume", "")).strip()[:100],
+        "ibecSeboUnidade": str(data.get("outside_unit", "kg"))[:20],
+        "observacoes": str(data.get("observations", "")).strip()[:2500],
+        "digestorCheio": bool(data.get("digestor_cheio", False)),
+        "origem": "servidor-sebo",
     }
+    if not data.get("date"):
+        return jsonify({"ok": False, "error": "Informe a data do registro."}), 400
+    try:
+        record["dataRegistro"] = str(data.get("date"))[:10]
+        result = registros.insert_one(record)
+        record["id"] = str(result.inserted_id)
+        record.pop("_id", None)
+        return jsonify({"ok": True, "record": record}), 201
+    except PyMongoError:
+        app.logger.exception("Falha ao salvar registro de estoque na coleção sebo")
+        return jsonify({"ok": False, "error": "Não foi possível salvar o registro no banco."}), 500
+
     if not record["date"]:
         return jsonify({"ok": False, "error": "Informe a data do registro."}), 400
     try:
