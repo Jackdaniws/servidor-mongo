@@ -5,6 +5,8 @@ from pathlib import Path
 
 from flask import Flask, request, jsonify, session, send_from_directory
 from pymongo import MongoClient, ASCENDING
+from bson import ObjectId
+from bson.errors import InvalidId
 from pymongo.errors import PyMongoError
 from werkzeug.security import check_password_hash
 
@@ -246,6 +248,27 @@ def save_record():
     except PyMongoError:
         app.logger.exception("Falha ao salvar registro de estoque na coleção sebo")
         return jsonify({"ok": False, "error": "Não foi possível salvar o registro no banco."}), 500
+
+
+@app.delete("/api/estoque/<record_id>")
+def delete_record():
+    user = authenticated_user()
+    if not user:
+        return jsonify({"ok": False, "error": "Não autenticado."}), 401
+    if user["role"] not in {"ADMIN", "ADMINISTRADOR", "ADM"}:
+        return jsonify({"ok": False, "error": "Apenas administradores podem apagar registros."}), 403
+    try:
+        object_id = ObjectId(record_id)
+    except (InvalidId, TypeError):
+        return jsonify({"ok": False, "error": "Identificador de registro inválido."}), 400
+    try:
+        result = registros.delete_one({"_id": object_id})
+        if result.deleted_count == 0:
+            return jsonify({"ok": False, "error": "Registro não encontrado."}), 404
+        return jsonify({"ok": True, "message": "Registro apagado com sucesso."})
+    except PyMongoError:
+        app.logger.exception("Falha ao apagar registro de estoque na coleção sebo")
+        return jsonify({"ok": False, "error": "Não foi possível apagar o registro no banco."}), 500
 
 
 if __name__ == "__main__":
