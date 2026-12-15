@@ -1,10 +1,11 @@
-const CACHE_NAME = "servidor-sebo-shell-v2";
+const CACHE_NAME = "servidor-sebo-shell-v3";
 const APP_SHELL = [
   "/",
   "/manifest.json",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
-  "/icons/icon.svg"
+  "/icons/icon.svg",
+  "/apple-touch-icon.png"
 ];
 
 self.addEventListener("install", event => {
