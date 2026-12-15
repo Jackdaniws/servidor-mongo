@@ -198,6 +198,51 @@ def usuario_autenticado():
     return user if isinstance(user, dict) and user.get("username") else None
 
 
+@app.route("/api/admin/users", methods=["GET"])
+def api_admin_list_users():
+    user = usuario_autenticado()
+    if not user:
+        return jsonify({"ok": False, "error": "Não autenticado."}), 401
+    if str(session.get("user", {}).get("role", "")).strip().upper() != "ADM":
+        return jsonify({"ok": False, "error": "Apenas ADM pode administrar usuários."}), 403
+
+    documents = usuarios.find({}, {"_id": 0, "usuario": 1, "nome": 1, "role": 1}).sort("usuario", ASCENDING)
+    users = [
+        {
+            "username": str(document.get("usuario", "")),
+            "name": str(document.get("nome") or document.get("usuario") or "Usuário"),
+            "role": str(document.get("role", "OPERACIONAL")).upper(),
+        }
+        for document in documents
+    ]
+    return jsonify({"ok": True, "users": users}), 200
+
+
+@app.route("/api/admin/users/<username>/password", methods=["PUT"])
+def api_admin_change_user_password(username):
+    user = usuario_autenticado()
+    if not user:
+        return jsonify({"ok": False, "error": "Não autenticado."}), 401
+    if str(session.get("user", {}).get("role", "")).strip().upper() != "ADM":
+        return jsonify({"ok": False, "error": "Apenas ADM pode alterar senhas."}), 403
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"ok": False, "error": "Envie um objeto JSON válido."}), 400
+    password = str(data.get("password", ""))
+    if len(password) < 8 or len(password) > 128:
+        return jsonify({"ok": False, "error": "A nova senha deve ter entre 8 e 128 caracteres."}), 400
+
+    normalized_username = str(username).strip().lower()
+    result = usuarios.update_one(
+        {"usuario": normalized_username},
+        {"$set": {"senha_hash": generate_password_hash(password)}},
+    )
+    if result.matched_count == 0:
+        return jsonify({"ok": False, "error": "Usuário não encontrado."}), 404
+    return jsonify({"ok": True, "username": normalized_username}), 200
+
+
 @app.route("/api/shipments", methods=["GET", "POST"])
 def api_shipments():
     if not usuario_autenticado():
