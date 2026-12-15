@@ -46,8 +46,10 @@ public class MonitorService extends Service {
                 String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM HH:mm:ss"));
                 String result = time + " — " + report.toString().trim();
                 getSharedPreferences("monitor", MODE_PRIVATE).edit().putString("last", result).apply();
+                final boolean allServersOk = allOk;
+                final String notificationReport = report.toString().trim();
                 handler.post(() -> {
-                    if (running) updateNotification(allOk ? "Servidores respondendo" : "Atenção: falha de conexão", report.toString().trim());
+                    if (running) updateNotification(allServersOk ? "Servidores respondendo" : "Atenção: falha de conexão", notificationReport);
                 });
             }).start();
             int minutes = getSharedPreferences("monitor", MODE_PRIVATE).getInt("interval_minutes", 5);
