@@ -120,13 +120,18 @@ def list_records():
     user = authenticated_user()
     if not user:
         return jsonify({"ok": False, "error": "Não autenticado."}), 401
-    documents = registros.find({}).sort([("dataRegistro", -1), ("dataHora", -1)])
+    documents = registros.find({}).sort("dataHora", -1)
     records = []
+    tankinho_labels = {0: "vazio", 1500: "metade", 3000: "cheio"}
+    beater_labels = {0: "vazio", 1500: "abaixo_do_meio", 2500: "meio", 4000: "acima_do_meio", 5000: "cheio"}
     for document in documents:
+        tank1_liters = document.get("tanquinho1Litros", 0) or 0
+        tank2_liters = document.get("tanquinho2Litros", 0) or 0
+        beater_liters = document.get("batedorLitros", 0) or 0
         records.append({
             "id": str(document.get("_id", "")),
             "operator": str(document.get("colaborador", "—")),
-            "date": str(document.get("dataRegistro") or document.get("dataHora", ""))[:10],
+            "date": str(document.get("dataHora", "")),
             "deposit_levels_cm": {
                 "deposit_1": document.get("tanque1Cm"),
                 "deposit_2": document.get("tanque2Cm"),
@@ -134,12 +139,12 @@ def list_records():
             },
             "total_liters": document.get("totalLitros", 0),
             "total_kg": document.get("totalQuilos", 0),
-            "tankinho_1": document.get("tanquinho1Estado", "—"),
-            "tankinho_2": document.get("tanquinho2Estado", "—"),
-            "beater": document.get("batedorEstado", "—"),
-            "outside_stock": document.get("ibecSeboForaEstoque", ""),
-            "observations": document.get("observacoes", document.get("mensagem", "")),
-            "digestor_cheio": bool(document.get("digestorCheio", False)),
+            "tankinho_1": tankinho_labels.get(tank1_liters, f"{tank1_liters} L"),
+            "tankinho_2": tankinho_labels.get(tank2_liters, f"{tank2_liters} L"),
+            "beater": beater_labels.get(beater_liters, f"{beater_liters} L"),
+            "outside_stock": document.get("ibcLitros", 0),
+            "observations": document.get("mensagem", ""),
+            "title": document.get("titulo", ""),
         })
     return jsonify({"ok": True, "records": records})
 
@@ -152,15 +157,6 @@ def save_record():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"ok": False, "error": "Dados inválidos."}), 400
-
-    def optional_number(value):
-        if value is None or str(value).strip() == "":
-            return None
-        try:
-            number = float(value)
-            return number if number >= 0 else None
-        except (TypeError, ValueError):
-            return None
 
     tankinho_values = {"cheio": 3000, "metade": 1500, "vazio": 0, "": 0}
     beater_values = {"cheio": 5000, "acima_do_meio": 4000, "meio": 2500, "abaixo_do_meio": 1500, "vazio": 0, "": 0}
@@ -196,9 +192,27 @@ def save_record():
     total_liters = (tank1_cm * 131) + (tank2_cm * 115) + (tank3_cm * 145) + tankinho1_liters + tankinho2_liters + beater_liters + outside_liters
     total_kg = total_liters * 0.83
 
+    selected_date = str(data.get("date", "")).strip()
+    try:
+        date_part = datetime.strptime(selected_date, "%Y-%m-%d").date()
+    except ValueError:
+        return jsonify({"ok": False, "error": "Informe uma data válida para o registro."}), 400
+
+    local_zone = timezone(timedelta(hours=-4))
+    local_now = datetime.now(local_zone)
+    record_datetime = datetime.combine(date_part, local_now.time().replace(microsecond=0), tzinfo=local_zone)
+    timestamp = record_datetime.strftime("%d/%m/%Y %H:%M:%S")
+    kg_value = round(total_kg, 2)
+    liters_value = round(total_liters, 2)
+    observations = str(data.get("observations", "")).strip()[:2000]
+    message = f"Registro de Sebo: {kg_value:.2f} kg ({liters_value:.2f} L)"
+    if observations:
+        message += f" | Observações: {observations}"
+
+    # Mantém o mesmo formato de documento já utilizado na coleção sebo.
     record = {
         "colaborador": user["name"],
-        "dataHora": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "dataHora": timestamp,
         "tanque1Cm": tank1_cm,
         "tanque2Cm": tank2_cm,
         "tanque3Cm": tank3_cm,
@@ -206,29 +220,19 @@ def save_record():
         "tanquinho2Litros": tankinho2_liters,
         "batedorLitros": beater_liters,
         "ibcLitros": outside_liters,
-        "totalLitros": round(total_liters, 2),
-        "totalQuilos": round(total_kg, 2),
-        "titulo": "Registro de Estoque Diário",
-        "mensagem": str(data.get("observations", "")).strip()[:2500],
-        "tanquinho1Estado": str(data.get("tankinho_1", "")).strip()[:40],
-        "tanquinho2Estado": str(data.get("tankinho_2", "")).strip()[:40],
-        "batedorEstado": str(data.get("beater", "batedor_1"))[:40],
-        "ibecSeboForaEstoque": outside_liters,
-        "ibecSeboUnidade": "litros",
-        "observacoes": str(data.get("observations", "")).strip()[:2500],
-        "origem": "servidor-sebo",
+        "totalLitros": liters_value,
+        "totalQuilos": kg_value,
+        "titulo": f"SEBO | {user['name']} | {timestamp}",
+        "mensagem": message,
     }
-    if not data.get("date"):
-        return jsonify({"ok": False, "error": "Informe a data do registro."}), 400
     try:
-        record["dataRegistro"] = str(data.get("date"))[:10]
         result = registros.insert_one(record)
         record["id"] = str(result.inserted_id)
-        record.pop("_id", None)
         return jsonify({"ok": True, "record": record}), 201
     except PyMongoError:
         app.logger.exception("Falha ao salvar registro de estoque na coleção sebo")
         return jsonify({"ok": False, "error": "Não foi possível salvar o registro no banco."}), 500
+
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "10000")))
