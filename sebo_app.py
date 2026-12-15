@@ -127,7 +127,6 @@ def list_records():
             "id": str(document.get("_id", "")),
             "operator": str(document.get("colaborador", "—")),
             "date": str(document.get("dataHora", ""))[:10],
-            "shift": str(document.get("turno", "—")),
             "deposit_levels_cm": {
                 "deposit_1": document.get("tanque1Cm"),
                 "deposit_2": document.get("tanque2Cm"),
@@ -175,14 +174,12 @@ def save_record():
         "totalQuilos": None,
         "titulo": "Registro de Estoque Diário",
         "mensagem": str(data.get("observations", "")).strip()[:2500],
-        "turno": str(data.get("shift", "A"))[:10],
         "tanquinho1Estado": str(data.get("tankinho_1", "")).strip()[:40],
         "tanquinho2Estado": str(data.get("tankinho_2", "")).strip()[:40],
         "batedorEstado": str(data.get("beater", "batedor_1"))[:40],
         "ibecSeboForaEstoque": str(data.get("outside_volume", "")).strip()[:100],
         "ibecSeboUnidade": str(data.get("outside_unit", "kg"))[:20],
         "observacoes": str(data.get("observations", "")).strip()[:2500],
-        "digestorCheio": bool(data.get("digestor_cheio", False)),
         "origem": "servidor-sebo",
     }
     if not data.get("date"):
