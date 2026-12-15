@@ -15,9 +15,10 @@ if not MONGO_URI:
     raise RuntimeError("A variável de ambiente MONGO_URI não foi configurada.")
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("FLASK_SECRET_KEY") or hashlib.sha256(
-    ("ingredients-carregamentos-session:" + MONGO_URI).encode("utf-8")
-).digest()
+FLASK_SECRET_KEY = os.environ.get("FLASK_SECRET_KEY")
+if not FLASK_SECRET_KEY or len(FLASK_SECRET_KEY) < 32:
+    raise RuntimeError("Configure FLASK_SECRET_KEY com pelo menos 32 caracteres no Render.")
+app.secret_key = FLASK_SECRET_KEY
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SECURE=True,
@@ -166,10 +167,8 @@ def resposta_colecao_invalida():
 
 @app.errorhandler(PyMongoError)
 def tratar_erro_mongo(err):
-    return jsonify({
-        "erro": "Erro de comunicação com o banco de dados",
-        "detalhe": str(err),
-    }), 503
+    app.logger.exception("Falha de comunicação com MongoDB")
+    return jsonify({"erro": "Erro de comunicação com o banco de dados."}), 503
 
 
 @app.route("/", methods=["GET"])
@@ -271,6 +270,22 @@ def api_auth_create_user():
         return jsonify({"ok": False, "error": "Já existe um usuário com esse login."}), 409
     new_user["_id"] = str(inserted.inserted_id)
     return jsonify({"ok": True, "user": usuario_publico(new_user)}), 201
+
+
+def exigir_usuario():
+    user = usuario_autenticado()
+    if not user:
+        return None, (jsonify({"ok": False, "error": "Não autenticado."}), 401)
+    return user, None
+
+
+def exigir_adm():
+    user, error = exigir_usuario()
+    if error:
+        return None, error
+    if str(user.get("role", "")).strip().upper() != "ADM":
+        return None, (jsonify({"ok": False, "error": "Apenas ADM pode executar esta operação."}), 403)
+    return user, None
 
 
 def usuario_autenticado():
@@ -535,6 +550,9 @@ def api_delete_shipment(shipment_id):
 # CADASTRO: POST /cadastro com {"usuario": "...", "senha": "..."}
 @app.route("/cadastro", methods=["POST"])
 def cadastrar_usuario():
+    user, error = exigir_adm()
+    if error:
+        return error
     dados = request.get_json(silent=True)
     if not dados or not isinstance(dados, dict):
         return jsonify({"erro": "Envie um objeto JSON válido"}), 400
@@ -579,6 +597,10 @@ def fazer_login():
     if not doc or not check_password_hash(doc.get("senha_hash", ""), senha):
         return jsonify({"erro": "Usuário ou senha inválidos"}), 401
 
+    session.clear()
+    session.permanent = True
+    session["user"] = usuario_publico(doc)
+
     return jsonify({
         "mensagem": "Login realizado com sucesso!",
         "id": str(doc["_id"]),
@@ -589,6 +611,9 @@ def fazer_login():
 # 1. INSERIR: POST /salvar/sebo
 @app.route("/salvar/<nome_colecao>", methods=["POST"])
 def salvar_dados(nome_colecao):
+    user, error = exigir_usuario()
+    if error:
+        return error
     colecao = obter_colecao(nome_colecao)
     if colecao is None:
         return resposta_colecao_invalida()
@@ -611,6 +636,9 @@ def salvar_dados(nome_colecao):
 # 2. BUSCAR TODOS: GET /buscar/sebo
 @app.route("/buscar/<nome_colecao>", methods=["GET"])
 def buscar_dados(nome_colecao):
+    user, error = exigir_usuario()
+    if error:
+        return error
     colecao = obter_colecao(nome_colecao)
     if colecao is None:
         return resposta_colecao_invalida()
@@ -622,6 +650,9 @@ def buscar_dados(nome_colecao):
 # 3. BUSCAR UM POR ID: GET /buscar/sebo/<id>
 @app.route("/buscar/<nome_colecao>/<id>", methods=["GET"])
 def buscar_por_id(nome_colecao, id):
+    user, error = exigir_usuario()
+    if error:
+        return error
     colecao = obter_colecao(nome_colecao)
     if colecao is None:
         return resposta_colecao_invalida()
@@ -640,6 +671,9 @@ def buscar_por_id(nome_colecao, id):
 # 4. ALTERAR POR ID: PUT ou PATCH /atualizar/sebo/<id>
 @app.route("/atualizar/<nome_colecao>/<id>", methods=["PUT", "PATCH"])
 def atualizar_dado(nome_colecao, id):
+    user, error = exigir_adm()
+    if error:
+        return error
     colecao = obter_colecao(nome_colecao)
     if colecao is None:
         return resposta_colecao_invalida()
@@ -673,6 +707,9 @@ def atualizar_dado(nome_colecao, id):
 # 5. APAGAR POR ID: DELETE /deletar/sebo/<id>
 @app.route("/deletar/<nome_colecao>/<id>", methods=["DELETE"])
 def deletar_dado(nome_colecao, id):
+    user, error = exigir_adm()
+    if error:
+        return error
     colecao = obter_colecao(nome_colecao)
     if colecao is None:
         return resposta_colecao_invalida()
