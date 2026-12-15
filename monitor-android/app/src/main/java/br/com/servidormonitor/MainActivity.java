@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
         root.addView(stop, new LinearLayout.LayoutParams(-1, -2));
         stop.setOnClickListener(v -> {
             WorkManager.getInstance(this).cancelUniqueWork(WORK);
+            getSharedPreferences("monitor", MODE_PRIVATE).edit().putBoolean("enabled", false).apply();
             refresh();
         });
 
@@ -88,16 +89,15 @@ public class MainActivity extends Activity {
         PeriodicWorkRequest request = new PeriodicWorkRequest.Builder(MonitorWorker.class, 15, TimeUnit.MINUTES)
             .setConstraints(c).build();
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request);
-        status.setText("Verificações automáticas ativadas. O Android fará tentativas periódicas.");
+        getSharedPreferences("monitor", MODE_PRIVATE).edit().putBoolean("enabled", true).apply();
+        refresh();
     }
 
     private void refresh() {
-        WorkManager.getInstance(this).getWorkInfosForUniqueWorkLiveData(WORK).observe(this, infos -> {
-            boolean active = infos != null && !infos.isEmpty();
-            status.setText(active ? "Monitoramento automático: agendado.\nÚltimo resultado: " +
-                getSharedPreferences("monitor", MODE_PRIVATE).getString("last", "ainda não verificado")
-                : "Monitoramento automático: desativado.\nÚltimo resultado: " +
-                getSharedPreferences("monitor", MODE_PRIVATE).getString("last", "ainda não verificado"));
-        });
+        boolean active = getSharedPreferences("monitor", MODE_PRIVATE).getBoolean("enabled", false);
+        String last = getSharedPreferences("monitor", MODE_PRIVATE)
+            .getString("last", "ainda não verificado");
+        status.setText((active ? "Monitoramento automático: ativado." : "Monitoramento automático: desativado.")
+            + "\\nÚltimo resultado: " + last);
     }
 }
