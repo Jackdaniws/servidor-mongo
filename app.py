@@ -1,16 +1,35 @@
 import os
+import hmac
+import hashlib
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from bson import ObjectId
 from bson.errors import InvalidId
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, session, send_file
 from pymongo import MongoClient, ASCENDING
 from pymongo.errors import PyMongoError, DuplicateKeyError
 from werkzeug.security import generate_password_hash, check_password_hash
 
-app = Flask(__name__)
-
 MONGO_URI = os.environ.get("MONGO_URI")
 if not MONGO_URI:
     raise RuntimeError("A variável de ambiente MONGO_URI não foi configurada.")
+
+app = Flask(__name__)
+app.secret_key = os.environ.get("FLASK_SECRET_KEY") or hashlib.sha256(
+    ("ingredients-carregamentos-session:" + MONGO_URI).encode("utf-8")
+).digest()
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SECURE=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
+    MAX_CONTENT_LENGTH=5 * 1024 * 1024,
+)
+
+BASE_DIR = Path(__file__).resolve().parent
+WEB_DIR = BASE_DIR / "app home"
+if not (WEB_DIR / "index.html").is_file():
+    WEB_DIR = BASE_DIR
 
 client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000)
 db = client["meu_app_db"]
@@ -24,10 +43,15 @@ COLECOES_PERMITIDAS = {
 }
 
 usuarios = db["usuarios"]
+carregamentos = db["carregamentos"]
 try:
     usuarios.create_index([("usuario", ASCENDING)], unique=True)
+    carregamentos.create_index([("id", ASCENDING)], unique=True)
 except PyMongoError:
     pass
+
+ALLOWED_ROLES = {"ADM", "QUALIDADE", "OPERACIONAL", "VISITANTE"}
+USER_CREATION_GATE_PASSWORD = 'D1061266'
 
 
 def obter_colecao(nome: str):
@@ -70,17 +94,171 @@ def tratar_erro_mongo(err):
 
 @app.route("/", methods=["GET"])
 def home():
-    return jsonify({
-        "status": "online",
-        "mensagem": "Servidor funcionando com sucesso!",
-        "colecoes": list(COLECOES_PERMITIDAS.keys()),
-    }), 200
+    return send_file(WEB_DIR / "index.html", mimetype="text/html")
+
+
+@app.route("/manifest.json", methods=["GET"])
+def web_manifest():
+    return send_file(WEB_DIR / "manifest.json", mimetype="application/manifest+json")
+
+
+@app.route("/sw.js", methods=["GET"])
+def web_service_worker():
+    response = send_file(WEB_DIR / "sw.js", mimetype="application/javascript")
+    response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
 @app.route("/health", methods=["GET"])
 def health():
     client.admin.command("ping")
     return jsonify({"status": "ok", "database": "conectado"}), 200
+
+
+def iniciais_usuario(nome: str) -> str:
+    partes = [parte for parte in nome.strip().split() if parte]
+    if not partes:
+        return "US"
+    if len(partes) == 1:
+        return partes[0][:2].upper()
+    return (partes[0][0] + partes[-1][0]).upper()
+
+
+def usuario_publico(doc: dict) -> dict:
+    nome = str(doc.get("nome") or doc.get("name") or doc.get("usuario") or "Usuário")
+    return {
+        "username": str(doc.get("usuario", "")),
+        "name": nome,
+        "role": str(doc.get("role", "OPERACIONAL")).upper(),
+        "initials": str(doc.get("initials") or iniciais_usuario(nome)),
+    }
+
+
+@app.route("/api/auth/session", methods=["GET"])
+def api_auth_session():
+    user = session.get("user")
+    return jsonify({"authenticated": bool(user), "user": user}), 200
+
+
+@app.route("/api/auth/login", methods=["POST"])
+def api_auth_login():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"ok": False, "error": "Envie um objeto JSON válido."}), 400
+    username = str(data.get("username", data.get("usuario", ""))).strip().lower()
+    password = str(data.get("password", data.get("senha", "")))
+    user_doc = usuarios.find_one({"usuario": username}) if username else None
+    if not user_doc or not check_password_hash(user_doc.get("senha_hash", ""), password):
+        return jsonify({"ok": False, "error": "Usuário ou senha inválidos."}), 401
+    session.clear()
+    session.permanent = True
+    session["user"] = usuario_publico(user_doc)
+    return jsonify({"ok": True, "user": session["user"]}), 200
+
+
+@app.route("/api/auth/logout", methods=["POST"])
+def api_auth_logout():
+    session.clear()
+    return jsonify({"ok": True}), 200
+
+
+@app.route("/api/auth/users", methods=["POST"])
+def api_auth_create_user():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"ok": False, "error": "Envie um objeto JSON válido."}), 400
+    gate_password = str(data.get("gate_password", ""))
+    if not hmac.compare_digest(gate_password, USER_CREATION_GATE_PASSWORD):
+        return jsonify({"ok": False, "error": "Senha de liberação incorreta."}), 403
+
+    username = str(data.get("username", "")).strip().lower()
+    name = str(data.get("name", "")).strip()
+    password = str(data.get("password", ""))
+    role = str(data.get("role", "OPERACIONAL")).strip().upper()
+    if not username or not name or len(password) < 4 or role not in ALLOWED_ROLES:
+        return jsonify({"ok": False, "error": "Confira nome, usuário, função e senha (mínimo de 4 caracteres)."}), 400
+
+    new_user = {
+        "usuario": username,
+        "nome": name,
+        "role": role,
+        "initials": iniciais_usuario(name),
+        "senha_hash": generate_password_hash(password),
+    }
+    try:
+        inserted = usuarios.insert_one(new_user)
+    except DuplicateKeyError:
+        return jsonify({"ok": False, "error": "Já existe um usuário com esse login."}), 409
+    new_user["_id"] = str(inserted.inserted_id)
+    return jsonify({"ok": True, "user": usuario_publico(new_user)}), 201
+
+
+def usuario_autenticado():
+    user = session.get("user")
+    return user if isinstance(user, dict) and user.get("username") else None
+
+
+@app.route("/api/shipments", methods=["GET", "POST"])
+def api_shipments():
+    if not usuario_autenticado():
+        return jsonify({"ok": False, "error": "Não autenticado."}), 401
+
+    if request.method == "GET":
+        documents = list(carregamentos.find().sort([("_order", ASCENDING), ("id", ASCENDING)]))
+        shipments = []
+        for document in documents:
+            item = serializar_doc(document)
+            item["_server_updated_at"] = item.pop("updated_at", None)
+            item.pop("_order", None)
+            shipments.append(item)
+        latest = carregamentos.find_one(sort=[("updated_at", -1)])
+        return jsonify({"updated_at": latest.get("updated_at") if latest else None, "shipments": shipments}), 200
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict) or not isinstance(payload.get("shipments"), list):
+        return jsonify({"ok": False, "error": "O campo shipments deve ser uma lista."}), 400
+    incoming = payload["shipments"]
+    if len(incoming) > 5000 or any(not isinstance(item, dict) or not str(item.get("id", "")).strip() for item in incoming):
+        return jsonify({"ok": False, "error": "Lista de carregamentos inválida ou muito grande."}), 400
+
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    versions = {}
+    pending = []
+    for position, original in enumerate(incoming):
+        item = dict(original)
+        shipment_id = str(item.pop("id")).strip()
+        client_version = item.pop("_server_updated_at", None)
+        item.pop("_id", None)
+        item.pop("updated_at", None)
+        item.pop("_order", None)
+        existing = carregamentos.find_one({"id": shipment_id})
+        if existing:
+            stored_data = {key: value for key, value in existing.items() if key not in {"_id", "id", "updated_at", "_order"}}
+            if item == stored_data:
+                if existing.get("_order") != position:
+                    carregamentos.update_one(
+                        {"id": shipment_id, "updated_at": existing.get("updated_at")},
+                        {"$set": {"_order": position}},
+                    )
+                versions[shipment_id] = existing.get("updated_at")
+                continue
+            if client_version != existing.get("updated_at"):
+                return jsonify({"ok": False, "error": f"O carregamento {shipment_id} foi alterado por outra pessoa. Recarregue os dados antes de salvar."}), 409
+
+        item.update({"id": shipment_id, "_order": position, "updated_at": now})
+        pending.append((shipment_id, client_version, bool(existing), item))
+
+    for shipment_id, client_version, existed, item in pending:
+        selector = {"id": shipment_id, "updated_at": client_version} if existed else {"id": shipment_id}
+        try:
+            result = carregamentos.replace_one(selector, item, upsert=not existed)
+        except DuplicateKeyError:
+            return jsonify({"ok": False, "error": f"Conflito ao salvar o carregamento {shipment_id}."}), 409
+        if existed and result.matched_count != 1:
+            return jsonify({"ok": False, "error": f"O carregamento {shipment_id} mudou durante o salvamento. Recarregue os dados."}), 409
+        versions[shipment_id] = now
+
+    return jsonify({"ok": True, "saved": {"updated_at": now}, "versions": versions}), 200
 
 
 # CADASTRO: POST /cadastro com {"usuario": "...", "senha": "..."}
