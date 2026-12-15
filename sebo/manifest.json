@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Servidor de Sebo | Minerva Ingredients",
-  "short_name": "Servidor de Sebo",
+  "name": "Sebo",
+  "short_name": "Sebo",
   "description": "Controle de volume e registros de estoque de sebo.",
   "start_url": "/",
   "scope": "/",
