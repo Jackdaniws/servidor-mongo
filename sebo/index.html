@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#203c46">
+<title>Servidor de Sebo | Minerva Ingredients</title>
+<style>
+:root{--navy:#203c46;--navy2:#172e37;--ink:#17232b;--muted:#697680;--line:#d9e0e4;--paper:#f2f5f7;--white:#fff;--accent:#b75b60;--green:#18836c;--shadow:0 3px 12px #1b344012}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);font-family:Arial,Helvetica,sans-serif;color:var(--ink)}button,input,select,textarea{font:inherit}button{cursor:pointer}
+.hidden{display:none!important}.screen{min-height:100vh}.login-wrap{min-height:100vh;display:grid;place-items:center;padding:22px;background:linear-gradient(145deg,#e9eff2,#f7f8f9)}
+.login-card{width:min(100%,390px);background:#fff;border:1px solid var(--line);border-radius:18px;padding:30px;box-shadow:0 15px 45px #18313c18}
+.brand{text-align:center;margin-bottom:22px}.brand-name{font-size:27px;font-weight:700;letter-spacing:-1px}.brand-name span{color:var(--accent);font-weight:400}.brand-sub{font-size:12px;color:#56636b;margin-top:5px}
+.login-card h1{text-align:center;font-size:19px;margin:24px 0 8px}.login-card p{text-align:center;color:var(--muted);font-size:13px;margin:0 0 22px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}.field label{font-size:12px;font-weight:700;color:#27343b}.field input,.field select,.field textarea{width:100%;border:1px solid #cbd4d9;border-radius:8px;background:#fff;padding:11px 12px;min-height:42px;color:#202c32;outline:none}.field input:focus,.field select:focus,.field textarea:focus{border-color:#547c88;box-shadow:0 0 0 3px #547c8818}.field textarea{min-height:84px;resize:vertical}
+.primary{width:100%;border:0;border-radius:8px;background:var(--navy);color:white;padding:13px 16px;font-weight:700;margin-top:18px}.primary:hover{background:var(--navy2)}.secondary{border:1px solid var(--line);border-radius:8px;background:#fff;padding:9px 13px;color:var(--ink)}
+.message{font-size:13px;margin-top:12px;color:#b23b43;min-height:18px;text-align:center}
+.top{background:#fff;border-bottom:1px solid #dce3e7;padding:18px 16px 14px;text-align:center}.top .brand{margin:0}.top .brand-name{font-size:25px}.top .brand-sub{margin-top:3px}
+.main{max-width:900px;margin:0 auto;padding:14px 14px 34px}.page-title{text-align:center;font-size:20px;font-weight:800;margin:6px 0 14px}
+.meta{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px;background:#fff;border-radius:10px;padding:12px;box-shadow:var(--shadow);font-size:12px;text-align:center;margin-bottom:18px}.meta strong{color:#25343c}
+.section-title{font-size:13px;font-weight:800;margin:17px 4px 8px;text-transform:uppercase}
+.card{background:#fff;border:1px solid #e5e9ec;border-radius:12px;padding:12px;box-shadow:var(--shadow)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.level-grid .field input{padding-left:12px}
+.choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.choice{position:relative;display:flex;align-items:center;gap:9px;min-height:54px;padding:9px;border:1px solid #cbd4d9;border-radius:9px;background:#fff;font-size:12px;cursor:pointer}
+.choice:has(input:checked){border-color:#455e67;background:#f2f6f7;box-shadow:inset 0 0 0 1px #455e67}
+.choice input{accent-color:var(--navy);width:16px;height:16px;flex:0 0 auto}.choice strong{display:block;font-size:12px}.choice small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.inline{display:grid;grid-template-columns:1fr 120px;gap:0}.inline input{border-radius:8px 0 0 8px}.inline select{border-radius:0 8px 8px 0;margin-left:-1px}
+.checkline{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:9px;margin-top:9px;font-size:12px}.checkline input{width:16px;height:16px;accent-color:var(--navy)}
+.actions{display:grid;gap:8px;margin-top:14px}.actions .primary{margin:0}.actions .secondary{width:100%}
+.footer{text-align:center;color:#77828a;font-size:11px;padding:18px 8px 4px}
+.userbar{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;color:#5f6b73;margin:8px 2px 12px}.userbar strong{color:#26353d}
+.records{margin-top:20px}.record{border-top:1px solid var(--line);padding:10px 2px;font-size:12px;display:flex;justify-content:space-between;gap:12px}.record span{color:var(--muted)}
+@media(max-width:540px){.main{padding:10px 10px 24px}.page-title{font-size:18px}.meta{font-size:11px;padding:10px 5px;gap:3px}.grid,.choice-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:10px}.choice{padding:8px;gap:6px}.choice strong{font-size:11px}.choice small{font-size:10px}.userbar{align-items:flex-start}.brand-name{font-size:23px}}
+</style>
+</head>
+<body>
+<section id="loginScreen" class="screen login-wrap">
+  <div class="login-card">
+    <div class="brand"><div class="brand-name">minerva <span>ingredients</span></div><div class="brand-sub">Unidade Industrial • Controle de Volume</div></div>
+    <h1>Servidor de Sebo</h1><p>Entre com o mesmo usuário e senha do sistema interno.</p>
+    <form id="loginForm">
+      <div class="field"><label for="username">Usuário</label><input id="username" autocomplete="username" required placeholder="Seu usuário"></div>
+      <div class="field" style="margin-top:13px"><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required placeholder="Sua senha"></div>
+      <button class="primary" type="submit">ENTRAR</button><div id="loginMessage" class="message" role="status"></div>
+    </form>
+  </div>
+</section>
+<section id="appScreen" class="screen hidden">
+<header class="top"><div class="brand"><div class="brand-name">minerva <span>ingredients</span></div><div class="brand-sub">Unidade Industrial • Controle de Volume</div></div></header>
+<main class="main">
+  <div class="userbar"><span>Operador: <strong id="operatorName">—</strong></span><button id="logoutBtn" class="secondary" type="button">Sair</button></div>
+  <h1 class="page-title">REGISTRO DE ESTOQUE DIÁRIO</h1>
+  <div class="meta"><div><strong>Operador:</strong> <span id="metaOperator">—</span></div><div><strong>Data:</strong> <span id="metaDate">—</span></div><div><strong>Turno:</strong> <span id="metaShift">A</span></div></div>
+  <form id="stockForm">
+    <div class="section-title">1. NÍVEL DOS DEPÓSITOS (cm)</div>
+    <div class="card grid level-grid">
+      <div class="field"><label for="deposit1">Depósito 1 (cm)</label><input id="deposit1" type="number" min="0" step="0.1" placeholder="Ex: 240 cm"></div>
+      <div class="field"><label for="deposit2">Depósito 2 (cm)</label><input id="deposit2" type="number" min="0" step="0.1" placeholder="Ex: 180 cm"></div>
+      <div class="field"><label for="deposit3">Depósito 3 (cm)</label><input id="deposit3" type="number" min="0" step="0.1" placeholder="Ex: 310 cm"></div>
+    </div>
+
+    <div class="section-title">2. TANQUINHO 1 (SELEÇÃO)</div>
+    <div class="card choice-grid">
+      <label class="choice"><input type="radio" name="tank" value="parte_superior" checked><span><strong>Parte Superior</strong><small>(Ativo / Em uso)</small></span></label>
+      <label class="choice"><input type="radio" name="tank" value="parte_inferior"><span><strong>Parte Inferior / Reservatório</strong><small>(Vazio)</small></span></label>
+      <label class="choice"><input type="radio" name="tank" value="secao_a"><span><strong>Nível 1</strong><small>Tanquinho 1 - Seção A</small></span></label>
+      <label class="choice"><input type="radio" name="tank" value="secao_b"><span><strong>Nível 2</strong><small>Tanquinho 1 - Seção B</small></span></label>
+    </div>
+
+    <div class="section-title">3. BATEDOR (SELEÇÃO)</div>
+    <div class="card choice-grid">
+      <label class="choice"><input type="radio" name="beater" value="batedor_1" checked><span><strong>Batedor 1</strong><small>(Em Operação / Disponível)</small></span></label>
+      <label class="choice"><input type="radio" name="beater" value="selecao_batedor"><span><strong>Parte Selecionável:</strong><small>Batedor</small></span></label>
+    </div>
+
+    <div class="section-title">4. FORA DO ESTOQUE (IBEC / SEBO)</div>
+    <div class="card">
+      <div class="field"><label for="outsideVolume">IBEC ou Sebo fora do estoque</label><small style="color:#68747b">Caso haja volume externo armazenado</small>
+        <div class="inline"><input id="outsideVolume" placeholder="Volume / Observações (Ex: 12.500 kg ou Nenhum)"><select id="outsideUnit"><option value="kg">kg</option><option value="toneladas">toneladas</option><option value="m³">m³</option></select></div>
+      </div>
+    </div>
+
+    <div class="section-title">5. OBSERVAÇÕES / OCORRÊNCIAS</div>
+    <div class="card">
+      <div class="field"><label for="observations">Observações (ex: Digestor cheio, etc.)</label><textarea id="observations" placeholder="Descreva ocorrências aqui (ex: Digestor cheio, parada para manutenção, etc.)"></textarea></div>
+      <label class="checkline"><input id="digestorFull" type="checkbox"> Digestor Cheio</label>
+    </div>
+    <div class="grid" style="margin-top:10px">
+      <div class="field"><label for="shift">Turno</label><select id="shift"><option value="A">Turno A</option><option value="B">Turno B</option><option value="C">Turno C</option></select></div>
+      <div class="field"><label for="recordDate">Data do registro</label><input id="recordDate" type="date" required></div>
+    </div>
+    <div class="actions"><button class="primary" type="submit">✓ SALVAR REGISTRO</button><button class="secondary" id="clearBtn" type="button">Cancelar / Limpar</button></div>
+    <div id="formMessage" class="message" role="status"></div>
+  </form>
+  <section class="records"><div class="section-title">REGISTROS RECENTES</div><div id="recordsList" class="card">Carregando registros...</div></section>
+  <div class="footer">Minerva Ingredients © 2026 • Sistema Interno de Controle</div>
+</main>
+</section>
+<script>
+const $=id=>document.getElementById(id);
+let currentUser=null;
+function localDate(){const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
+function fmtDate(value){if(!value)return "—";const p=value.split("-");return p.length===3?p.reverse().join("/"):value}
+async function api(url,options={}){const response=await fetch(url,{credentials:"same-origin",headers:{"Content-Type":"application/json",...(options.headers||{})},...options});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Não foi possível concluir a operação.");return data}
+function showApp(user){currentUser=user;$("operatorName").textContent=user.name;$("metaOperator").textContent=user.name;$("loginScreen").classList.add("hidden");$("appScreen").classList.remove("hidden");$("recordDate").value=localDate();$("metaDate").textContent=fmtDate(localDate());$("metaShift").textContent=$("shift").value;loadRecords()}
+function showLogin(){$("appScreen").classList.add("hidden");$("loginScreen").classList.remove("hidden");currentUser=null}
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginMessage").textContent="Verificando acesso...";try{const data=await api("/api/auth/login",{method:"POST",body:JSON.stringify({username:$("username").value,password:$("password").value})});$("password").value="";$("loginMessage").textContent="";showApp(data.user)}catch(err){$("loginMessage").textContent=err.message}});
+$("logoutBtn").addEventListener("click",async()=>{try{await api("/api/auth/logout",{method:"POST",body:"{}"})}finally{showLogin()}});
+$("shift").addEventListener("change",()=>$("metaShift").textContent=$("shift").value);
+$("recordDate").addEventListener("change",()=>$("metaDate").textContent=fmtDate($("recordDate").value));
+$("clearBtn").addEventListener("click",()=>{$("stockForm").reset();$("recordDate").value=localDate();$("metaDate").textContent=fmtDate(localDate());$("metaShift").textContent=$("shift").value;$("formMessage").textContent=""});
+$("stockForm").addEventListener("submit",async e=>{e.preventDefault();const tank=document.querySelector('input[name="tank"]:checked').value;const beater=document.querySelector('input[name="beater"]:checked').value;const payload={date:$("recordDate").value,shift:$("shift").value,deposit_1:$("deposit1").value,deposit_2:$("deposit2").value,deposit_3:$("deposit3").value,tankinho_1:tank,beater,outside_volume:$("outsideVolume").value,outside_unit:$("outsideUnit").value,observations:$("observations").value,digestor_cheio:$("digestorFull").checked};$("formMessage").textContent="Salvando no banco...";try{await api("/api/estoque",{method:"POST",body:JSON.stringify(payload)});$("formMessage").style.color="#18836c";$("formMessage").textContent="Registro salvo com sucesso!";$("stockForm").reset();$("recordDate").value=localDate();$("metaDate").textContent=fmtDate(localDate());$("metaShift").textContent=$("shift").value;await loadRecords()}catch(err){$("formMessage").style.color="#b23b43";$("formMessage").textContent=err.message}});
+async function loadRecords(){try{const data=await api("/api/estoque");const list=$("recordsList");if(!data.records.length){list.textContent="Nenhum registro encontrado.";return}list.innerHTML=data.records.slice(0,8).map(r=>'<div class="record"><div><strong>'+esc(r.operator)+'</strong><br><span>'+esc(fmtDate(r.date))+' • Turno '+esc(r.shift)+'</span></div><div>'+esc(r.deposit_levels_cm?.deposit_1||"—")+' / '+esc(r.deposit_levels_cm?.deposit_2||"—")+' / '+esc(r.deposit_levels_cm?.deposit_3||"—")+' cm</div></div>').join("")}catch(err){$("recordsList").textContent=err.message}}
+function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+(async()=>{try{const data=await api("/api/auth/me");showApp(data.user)}catch{showLogin()}})();
+</script>
+</body></html>
