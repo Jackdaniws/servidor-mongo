@@ -2029,8 +2029,17 @@
             </div>
 
             <div class="form-group">
-              <label for="fOrdemPedido">Ordem / Pedido *</label>
-              <input type="text" id="fOrdemPedido" placeholder="Ex: b/791234-1 / 1234567891011" required />
+              <label for="fOrdemPedido">Ordem / Pedido (opcional)</label>
+              <input
+                type="text"
+                id="fOrdemPedido"
+                list="fOrdemPedidoOptions"
+                placeholder="Digite ou selecione uma ordem programada"
+                autocomplete="off"
+                oninput="handleScheduledOrderInput()"
+                onchange="handleScheduledOrderInput()"
+              />
+              <datalist id="fOrdemPedidoOptions"></datalist>
             </div>
 
             <div class="form-group">
@@ -2226,6 +2235,7 @@
     let activeNotifications = [];
     let knownNotificationIds = new Set();
     let notificationsInitialized = false;
+    let scheduledOrders = [];
 
     function isAdmin() {
       return String(currentUser?.role || "").trim().toUpperCase() === "ADM";
@@ -2794,6 +2804,7 @@
         if (data.authenticated && data.user) {
           applyUserToUI(data.user);
           hideLoginScreen();
+          await loadScheduledOrders();
           await loadShipmentsFromServer();
           return;
         }
@@ -2965,6 +2976,68 @@
     }
 
     /* ==================== PAINEL INICIAL LOGIC ==================== */
+    async function loadScheduledOrders() {
+      const datalist = document.getElementById("fOrdemPedidoOptions");
+      if (!datalist) return;
+
+      try {
+        const response = await fetch("/api/programacao-carregamento", { cache: "no-store" });
+        if (response.status === 401) {
+          showLoginScreen("Sua sessão expirou. Faça login novamente.");
+          return;
+        }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+        const data = await response.json();
+        scheduledOrders = Array.isArray(data.orders) ? data.orders.filter(item =>
+          String(item.ordem_pedido || "").trim()
+        ) : [];
+
+        datalist.innerHTML = scheduledOrders.map(item =>
+          `<option value="${escapeAttr(item.ordem_pedido)}">${escapeHtml(item.produto || "")} • ${escapeHtml(item.cliente || item.destino || "")} • ${escapeHtml(item.data_embarque || "")}</option>`
+        ).join("");
+      } catch (error) {
+        scheduledOrders = [];
+        datalist.innerHTML = "";
+        console.warn("Não foi possível carregar as ordens programadas:", error);
+      }
+    }
+
+    function handleScheduledOrderInput() {
+      const orderInput = document.getElementById("fOrdemPedido");
+      const orderValue = String(orderInput?.value || "").trim().toLocaleLowerCase("pt-BR");
+      if (!orderValue) return;
+
+      const selected = scheduledOrders.find(item =>
+        String(item.ordem_pedido || "").trim().toLocaleLowerCase("pt-BR") === orderValue
+      );
+      if (!selected) return;
+
+      const product = String(selected.produto || "").trim().toUpperCase();
+      const typeSelect = document.getElementById("fTipo");
+
+      if (product.includes("SEBO")) {
+        typeSelect.value = product.includes("EXP") ? "SEBO EXPORTAÇÃO" : "SEBO MI";
+      } else {
+        typeSelect.value = (product.includes("EXP") || product.includes("FCO"))
+          ? "FARINHA EXPORTAÇÃO"
+          : "FARINHA MI";
+      }
+
+      updateFormProductFromType();
+
+      const destinationInput = document.getElementById("fDestino");
+      destinationInput.value = String(selected.destino || selected.cliente || "").trim();
+
+      const hintEl = document.getElementById("autofillHint");
+      const clientInfo = selected.cliente ? `Cliente: ${selected.cliente}` : "";
+      const dateInfo = selected.data_embarque ? `Embarque: ${selected.data_embarque}` : "";
+      const extraInfo = [clientInfo, dateInfo].filter(Boolean).join(" • ");
+      if (hintEl) {
+        hintEl.textContent = `✓ Ordem programada selecionada. Produto e destino preenchidos automaticamente.${extraInfo ? " " + extraInfo : ""}`;
+      }
+    }
+
     function updateFormProductFromType() {
       const tipo = document.getElementById("fTipo").value;
       const baseProd = getBaseProductFromType(tipo);
