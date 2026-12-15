@@ -68,6 +68,13 @@ def pwa_icon(filename):
     return send_from_directory(SEBO_DIR, filename)
 
 
+@app.get("/apple-touch-icon.png")
+def apple_touch_icon():
+    response = send_from_directory(SEBO_DIR, "icon-192.png", mimetype="image/png")
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    return response
+
+
 @app.get("/manifest.json")
 def pwa_manifest():
     response = send_from_directory(SEBO_DIR, "manifest.json", mimetype="application/manifest+json")
