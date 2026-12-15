@@ -1,4 +1,5 @@
 import os
+import hashlib
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
@@ -12,10 +13,9 @@ if not MONGO_URI:
     raise RuntimeError("Configure a variável MONGO_URI no Render para conectar ao mesmo MongoDB Atlas.")
 
 app = Flask(__name__)
-FLASK_SECRET_KEY = os.environ.get("FLASK_SECRET_KEY")
-if not FLASK_SECRET_KEY or len(FLASK_SECRET_KEY) < 32:
-    raise RuntimeError("Configure FLASK_SECRET_KEY com pelo menos 32 caracteres no Render.")
-app.secret_key = FLASK_SECRET_KEY
+app.secret_key = os.environ.get("FLASK_SECRET_KEY") or hashlib.sha256(
+    ("ingredients-sebo-session:" + MONGO_URI).encode("utf-8")
+).digest()
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SECURE=True,
