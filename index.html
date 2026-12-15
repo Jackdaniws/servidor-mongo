@@ -1905,6 +1905,38 @@
   </div>
 
   <!-- Top Header -->
+  <div class="user-modal-overlay" id="passwordManagerModal" role="dialog" aria-modal="true" aria-labelledby="passwordManagerTitle">
+    <div class="user-modal-card">
+      <div class="user-modal-header">
+        <h2 id="passwordManagerTitle">🔐 Alterar senha de usuário</h2>
+        <button type="button" class="btn-close-modal" onclick="closePasswordManager()" title="Fechar">✕</button>
+      </div>
+      <div class="user-modal-body">
+        <div class="login-error" id="passwordManagerError"></div>
+        <form class="login-form" id="passwordChangeForm" onsubmit="handlePasswordChange(event)">
+          <div class="form-group">
+            <label for="passwordTargetUser">Usuário *</label>
+            <select id="passwordTargetUser" required>
+              <option value="">Selecione um usuário</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="newAccountPassword">Nova senha (mínimo de 8 caracteres) *</label>
+            <input type="password" id="newAccountPassword" autocomplete="new-password" minlength="8" maxlength="128" required />
+          </div>
+          <div class="form-group">
+            <label for="confirmAccountPassword">Confirmar nova senha *</label>
+            <input type="password" id="confirmAccountPassword" autocomplete="new-password" minlength="8" maxlength="128" required />
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn-secondary" onclick="closePasswordManager()">Cancelar</button>
+            <button type="submit" class="btn-primary" id="changePasswordBtn">Salvar nova senha</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <header class="topbar">
     <div class="brand">
       <div class="brand-icon">📦</div>
@@ -1926,6 +1958,7 @@
           <strong id="userNameLabel">Operador Expedição</strong>
           <span id="userRoleLabel">OPERACIONAL</span>
         </div>
+        <button type="button" class="btn-outline" id="managePasswordsBtn" style="display:none;" onclick="openPasswordManager()">🔐 Senhas</button>
         <button type="button" class="btn-logout" onclick="handleLogout()" title="Encerrar sessão">Sair</button>
       </div>
     </div>
@@ -2155,6 +2188,7 @@
     const AUTH_LOGIN_URL = "/api/auth/login";
     const AUTH_LOGOUT_URL = "/api/auth/logout";
     const AUTH_USERS_URL = "/api/auth/users";
+    const ADMIN_USERS_URL = "/api/admin/users";
 
     function getStorageLabel() {
       const host = window.location.hostname;
@@ -2289,6 +2323,8 @@
 
     function applyUserToUI(user) {
       currentUser = user;
+      const managePasswordsBtn = document.getElementById("managePasswordsBtn");
+      if (managePasswordsBtn) managePasswordsBtn.style.display = user && String(user.role || "").toUpperCase() === "ADM" ? "inline-block" : "none";
       const avatar = document.getElementById("userAvatar");
       const nameEl = document.getElementById("userNameLabel");
       const roleEl = document.getElementById("userRoleLabel");
@@ -2348,6 +2384,102 @@
       if (successEl) {
         successEl.textContent = "";
         successEl.classList.remove("show");
+      }
+    }
+
+    function showPasswordManagerError(message) {
+      const errorEl = document.getElementById("passwordManagerError");
+      errorEl.textContent = message || "";
+      errorEl.classList.toggle("show", Boolean(message));
+    }
+
+    async function openPasswordManager() {
+      if (!isAdmin()) {
+        showToast("Apenas ADM pode alterar senhas.", false);
+        return;
+      }
+      document.getElementById("passwordChangeForm").reset();
+      showPasswordManagerError("");
+      const select = document.getElementById("passwordTargetUser");
+      select.innerHTML = '<option value="">Carregando usuários...</option>';
+      document.getElementById("passwordManagerModal").classList.add("active");
+
+      try {
+        const res = await fetch(ADMIN_USERS_URL, { cache: "no-store" });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          closePasswordManager();
+          showLoginScreen("Sua sessão expirou. Faça login novamente.");
+          return;
+        }
+        if (!res.ok || !data.ok) throw new Error(data.error || "Não foi possível carregar os usuários.");
+        select.innerHTML = '<option value="">Selecione um usuário</option>';
+        data.users.forEach(user => {
+          const option = document.createElement("option");
+          option.value = user.username;
+          option.textContent = user.name + " (@" + user.username + ") — " + user.role;
+          select.appendChild(option);
+        });
+        if (!data.users.length) showPasswordManagerError("Não há usuários cadastrados.");
+      } catch (err) {
+        select.innerHTML = '<option value="">Selecione um usuário</option>';
+        showPasswordManagerError(err.message || "Erro ao carregar usuários.");
+      }
+    }
+
+    function closePasswordManager() {
+      document.getElementById("passwordManagerModal").classList.remove("active");
+      document.getElementById("passwordChangeForm").reset();
+      showPasswordManagerError("");
+    }
+
+    async function handlePasswordChange(event) {
+      event.preventDefault();
+      if (!isAdmin()) {
+        showPasswordManagerError("Apenas ADM pode alterar senhas.");
+        return;
+      }
+
+      const username = document.getElementById("passwordTargetUser").value;
+      const password = document.getElementById("newAccountPassword").value;
+      const confirmation = document.getElementById("confirmAccountPassword").value;
+      const button = document.getElementById("changePasswordBtn");
+      if (!username) {
+        showPasswordManagerError("Selecione um usuário.");
+        return;
+      }
+      if (password.length < 8 || password.length > 128) {
+        showPasswordManagerError("A nova senha deve ter entre 8 e 128 caracteres.");
+        return;
+      }
+      if (password !== confirmation) {
+        showPasswordManagerError("As senhas não coincidem.");
+        return;
+      }
+
+      button.disabled = true;
+      button.textContent = "Salvando...";
+      showPasswordManagerError("");
+      try {
+        const res = await fetch(ADMIN_USERS_URL + "/" + encodeURIComponent(username) + "/password", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          closePasswordManager();
+          showLoginScreen("Sua sessão expirou. Faça login novamente.");
+          return;
+        }
+        if (!res.ok || !data.ok) throw new Error(data.error || "Não foi possível alterar a senha.");
+        closePasswordManager();
+        showToast("Senha alterada para @" + username + ".", false);
+      } catch (err) {
+        showPasswordManagerError(err.message || "Erro ao alterar a senha.");
+      } finally {
+        button.disabled = false;
+        button.textContent = "Salvar nova senha";
       }
     }
 
