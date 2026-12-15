@@ -1942,6 +1942,19 @@
     </div>
   </div>
 
+  <div class="user-modal-overlay" id="notificationsModal" role="dialog" aria-modal="true" aria-labelledby="notificationsTitle">
+    <div class="user-modal-card">
+      <div class="user-modal-header">
+        <h2 id="notificationsTitle">🔔 Notificações de carregamentos</h2>
+        <button type="button" class="btn-close-modal" onclick="closeNotificationsModal()" title="Fechar">✕</button>
+      </div>
+      <div class="user-modal-body">
+        <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">Os avisos permanecem aqui até o carregamento ser finalizado.</p>
+        <div id="notificationList" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </div>
+    </div>
+  </div>
+
   <header class="topbar">
     <div class="brand">
       <div class="brand-icon">📦</div>
@@ -1953,6 +1966,7 @@
 
     <div class="topbar-right">
       <div class="sync-badge" id="syncBadge">💾 Aguardando login...</div>
+      <button type="button" class="btn-outline" id="notificationsButton" aria-label="Abrir notificações" onclick="openNotificationsModal()">🔔 <span id="notificationCount">0</span></button>
       <div class="search-box">
         <span>🔍</span>
         <input type="text" id="globalSearch" placeholder="Buscar placa, pedido, motorista, cliente..." oninput="handleGlobalSearch()" />
@@ -2194,6 +2208,7 @@
     const AUTH_LOGOUT_URL = "/api/auth/logout";
     const AUTH_USERS_URL = "/api/auth/users";
     const ADMIN_USERS_URL = "/api/admin/users";
+    const NOTIFICATIONS_URL = "/api/notifications";
 
     function getStorageLabel() {
       const host = window.location.hostname;
@@ -2208,6 +2223,9 @@
     let currentFilter = "all";
     let lastActionBackup = null;
     let toastTimer = null;
+    let activeNotifications = [];
+    let knownNotificationIds = new Set();
+    let notificationsInitialized = false;
 
     function isAdmin() {
       return String(currentUser?.role || "").trim().toUpperCase() === "ADM";
@@ -2396,6 +2414,72 @@
         successEl.textContent = "";
         successEl.classList.remove("show");
       }
+    }
+
+    function renderNotifications() {
+      const countEl = document.getElementById("notificationCount");
+      const listEl = document.getElementById("notificationList");
+      if (countEl) countEl.textContent = String(activeNotifications.length);
+      if (!listEl) return;
+      listEl.replaceChildren();
+
+      if (!activeNotifications.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.textContent = "Nenhuma notificação ativa.";
+        listEl.appendChild(empty);
+        return;
+      }
+
+      activeNotifications.forEach(notification => {
+        const card = document.createElement("article");
+        card.style.cssText = "border:1px solid var(--border-light);border-radius:8px;padding:12px;background:#fff;";
+        const title = document.createElement("strong");
+        title.style.display = "block";
+        title.style.marginBottom = "5px";
+        title.textContent = notification.kind === "rejected"
+          ? "Veículo reprovado"
+          : "Etapa " + notification.step_number + " concluída";
+        const message = document.createElement("div");
+        message.style.cssText = "font-size:13px;color:var(--text-main);";
+        message.textContent = notification.message || "";
+        const meta = document.createElement("small");
+        meta.style.cssText = "display:block;margin-top:7px;color:var(--text-muted);";
+        const date = new Date(notification.created_at);
+        const dateLabel = Number.isNaN(date.getTime()) ? notification.created_at : date.toLocaleString("pt-BR");
+        meta.textContent = dateLabel + (notification.created_by ? " · " + notification.created_by : "");
+        card.append(title, message, meta);
+        listEl.appendChild(card);
+      });
+    }
+
+    async function refreshNotifications(announceNew = false) {
+      if (!currentUser) return;
+      try {
+        const res = await fetch(NOTIFICATIONS_URL, { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        const nextNotifications = Array.isArray(data.notifications) ? data.notifications : [];
+        const newItems = notificationsInitialized && announceNew
+          ? nextNotifications.filter(item => !knownNotificationIds.has(item.id))
+          : [];
+        activeNotifications = nextNotifications;
+        knownNotificationIds = new Set(nextNotifications.map(item => item.id));
+        notificationsInitialized = true;
+        renderNotifications();
+        if (newItems.length) {
+          showToast("🔔 " + newItems[newItems.length - 1].message, false);
+        }
+      } catch (_) {}
+    }
+
+    function openNotificationsModal() {
+      renderNotifications();
+      document.getElementById("notificationsModal").classList.add("active");
+    }
+
+    function closeNotificationsModal() {
+      document.getElementById("notificationsModal").classList.remove("active");
     }
 
     function showPasswordManagerError(message) {
@@ -2694,6 +2778,10 @@
       shipments = [];
       selectedId = null;
       currentUser = null;
+      activeNotifications = [];
+      knownNotificationIds = new Set();
+      notificationsInitialized = false;
+      renderNotifications();
       renderAllViews();
       showLoginScreen();
     }
@@ -2754,6 +2842,7 @@
         updateSyncBadge("⚠️ Sem conexão com o servidor", true);
       }
       renderAllViews();
+      await refreshNotifications(false);
     }
 
     async function saveShipmentsToServer() {
@@ -2795,6 +2884,7 @@
           });
         }
         lastSavedShipmentsSnapshot = JSON.parse(JSON.stringify(shipments));
+        await refreshNotifications(false);
         const hhmm = data.saved?.updated_at ? data.saved.updated_at.slice(11, 16) : getCurrentTimeStr();
         updateSyncBadge(`💾 Salvo no ${getStorageLabel()} (${hhmm})`);
       } catch (err) {
@@ -3445,6 +3535,7 @@
         lastSavedShipmentsSnapshot = JSON.parse(JSON.stringify(shipments));
         lastActionBackup = null;
         renderAllViews();
+        await refreshNotifications(false);
         showToast("Carregamento #" + id + " apagado.", false);
       } catch (err) {
         showToast("Erro de conexão ao apagar o carregamento.", false);
@@ -3931,6 +4022,9 @@
     // Initial load
     updateLiveClock();
     setInterval(updateLiveClock, 15000);
+    setInterval(() => {
+      if (currentUser) refreshNotifications(true);
+    }, 15000);
     setInterval(() => {
       if (currentUser) {
         renderHome();
