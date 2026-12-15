@@ -1,4 +1,4 @@
-const CACHE_NAME = "servidor-sebo-shell-v3";
+const CACHE_NAME = "servidor-sebo-shell-v4";
 const APP_SHELL = [
   "/",
   "/manifest.json",
