@@ -3164,7 +3164,7 @@
             <button class="btn-outline" onclick="openReportForShipment('${escapeAttr(s.id)}')">📄 Relatório</button>
             ${isFinished ? `<button class="btn-outline" onclick="switchView('history')">📦 Ver no Histórico</button>` : ""}
             <button class="btn-outline" onclick="window.print()">🖨️ Imprimir Ficha</button>
-            \${adminUser ? \`<button class="btn-outline" style="color:#b91c1c;border-color:#fecaca;" onclick="deleteShipment('\${escapeAttr(s.id)}')">🗑️ Apagar carregamento</button>\` : ""}
+            ${adminUser ? '<button class="btn-outline" style="color:#b91c1c;border-color:#fecaca;" onclick="deleteShipment(&quot;' + escapeAttr(s.id) + '&quot;)">🗑️ Apagar carregamento</button>' : ""}
           </div>
         </div>
 
@@ -3230,11 +3230,11 @@
 
       const shipment = shipments.find(item => String(item.id) === String(id));
       if (!shipment) return;
-      const confirmed = window.confirm(\`Apagar permanentemente o carregamento #\${shipment.id} (\${shipment.cavalo || "sem placa"})? Esta ação não pode ser desfeita.\`);
+      const confirmed = window.confirm("Apagar permanentemente o carregamento #" + shipment.id + " (" + (shipment.cavalo || "sem placa") + ")? Esta ação não pode ser desfeita.");
       if (!confirmed) return;
 
       try {
-        const res = await fetch(\`\${API_URL}/\${encodeURIComponent(String(id))}\`, { method: "DELETE" });
+        const res = await fetch(API_URL + "/" + encodeURIComponent(String(id)), { method: "DELETE" });
         const data = await res.json().catch(() => ({}));
         if (res.status === 401) {
           showLoginScreen("Sua sessão expirou. Faça login novamente.");
@@ -3250,7 +3250,7 @@
         lastSavedShipmentsSnapshot = JSON.parse(JSON.stringify(shipments));
         lastActionBackup = null;
         renderAllViews();
-        showToast(\`Carregamento #\${id} apagado.\`, false);
+        showToast("Carregamento #" + id + " apagado.", false);
       } catch (err) {
         showToast("Erro de conexão ao apagar o carregamento.", false);
       }
