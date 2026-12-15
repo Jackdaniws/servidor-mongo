@@ -143,6 +143,13 @@ body{background:linear-gradient(180deg,#eaf0f3 0,#f4f6f7 300px);font-family:Inte
 .level-dropdown .choice-grid{max-width:none!important;margin:0!important;padding:9px;border:1px solid #d8e1e5;border-top:0;border-radius:0 0 9px 9px;background:#fff}
 .level-dropdown .choice{justify-content:flex-start!important;text-align:left!important;min-height:43px}
 
+
+.stock-total-card{background:linear-gradient(135deg,#143b49,#245b69);color:#fff;border-radius:14px;padding:20px 22px;box-shadow:0 10px 26px rgba(20,48,60,.18);text-align:center}
+.stock-kg-label{font-size:11px;font-weight:800;letter-spacing:1.5px;color:#d4e5e9}
+.stock-kg-value{font-size:clamp(32px,6vw,48px);font-weight:800;letter-spacing:-1px;margin:5px 0 8px}
+.stock-liters-line{font-size:14px;color:#e0ecef;margin-bottom:9px}
+.stock-total-card small{font-size:11px;color:#c3d8de}
+
 </style>
 </head>
 <body>
@@ -217,11 +224,18 @@ body{background:linear-gradient(180deg,#eaf0f3 0,#f4f6f7 300px);font-family:Inte
     <div class="section-title">4. FORA DO ESTOQUE (IBEC / SEBO)</div>
     <div class="card">
       <div class="field"><label for="outsideVolume">IBEC ou Sebo fora do estoque</label><small style="color:#68747b">Caso haja volume externo armazenado</small>
-        <input id="outsideVolume" placeholder="Volume / Observações (Ex: 12.500 kg ou Nenhum)">
+        <input id="outsideVolume" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Quantidade em litros (Ex: 12500)">
       </div>
     </div>
 
-    <div class="section-title">5. OBSERVAÇÕES / OCORRÊNCIAS</div>
+    <div class="section-title">6. TOTAL DO ESTOQUE</div>
+    <div class="stock-total-card" aria-live="polite">
+      <div class="stock-kg-label">TOTAL EM QUILOS</div>
+      <div class="stock-kg-value" id="totalKg">0,00 kg</div>
+      <div class="stock-liters-line">Volume total: <strong id="totalLiters">0,00 litros</strong></div>
+      <small>Conversão: 1 litro = 0,83 kg</small>
+    </div>
+    <div class="section-title">7. OBSERVAÇÕES / OCORRÊNCIAS</div>
     <div class="card">
       <div class="field"><label for="observations">Observações (ex: Digestor cheio, etc.)</label><textarea id="observations" placeholder="Descreva ocorrências aqui (ex: Digestor cheio, parada para manutenção, etc.)"></textarea></div>
     </div>
@@ -246,6 +260,22 @@ function showLogin(){$("appScreen").classList.add("hidden");$("loginScreen").cla
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginMessage").textContent="Verificando acesso...";try{const data=await api("/api/auth/login",{method:"POST",body:JSON.stringify({username:$("username").value,password:$("password").value})});$("password").value="";$("loginMessage").textContent="";showApp(data.user)}catch(err){$("loginMessage").textContent=err.message}});
 $("logoutBtn").addEventListener("click",async()=>{try{await api("/api/auth/logout",{method:"POST",body:"{}"})}finally{showLogin()}});
 $("recordDate").addEventListener("change",()=>$("metaDate").textContent=fmtDate($("recordDate").value));
+function selectedLevel(name, values){const selected=document.querySelector('input[name="'+name+'"]:checked');return selected?values[selected.value]||0:0}
+function calculateStock(){
+  const n=id=>{const value=Number($(id).value);return Number.isFinite(value)&&value>0?value:0};
+  const liters=(n("deposit1")*131)+(n("deposit2")*115)+(n("deposit3")*145)
+    +selectedLevel("tankinho1_state",{cheio:3000,metade:1500,vazio:0})
+    +selectedLevel("tankinho2_state",{cheio:3000,metade:1500,vazio:0})
+    +selectedLevel("beater",{cheio:5000,acima_do_meio:4000,meio:2500,abaixo_do_meio:1500,vazio:0})
+    +n("outsideVolume");
+  const kg=liters*0.83;
+  $("totalKg").textContent=kg.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})+" kg";
+  $("totalLiters").textContent=liters.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})+" litros";
+  return {liters,kg};
+}
+["deposit1","deposit2","deposit3","outsideVolume"].forEach(id=>$(id).addEventListener("input",calculateStock));
+document.querySelectorAll('#stockForm input[type="radio"]').forEach(input=>input.addEventListener("change",calculateStock));
+
 document.querySelectorAll(".level-dropdown").forEach(dropdown=>{
   const summaryText=dropdown.querySelector("summary span");
   dropdown.querySelectorAll('input[type="radio"]').forEach(input=>{
@@ -257,7 +287,7 @@ document.querySelectorAll(".level-dropdown").forEach(dropdown=>{
   });
 });
 $("clearBtn").addEventListener("click",()=>{$("stockForm").reset();$("recordDate").value=localDate();$("metaDate").textContent=fmtDate(localDate());$("formMessage").textContent=""});
-$("stockForm").addEventListener("submit",async e=>{e.preventDefault();const tank1=document.querySelector('input[name="tankinho1_state"]:checked')?.value||"";const tank2=document.querySelector('input[name="tankinho2_state"]:checked')?.value||"";const beater=document.querySelector('input[name="beater"]:checked')?.value||"";const payload={date:$("recordDate").value,deposit_1:$("deposit1").value,deposit_2:$("deposit2").value,deposit_3:$("deposit3").value,tankinho_1:tank1,tankinho_2:tank2,beater,outside_volume:$("outsideVolume").value,outside_unit:"kg",observations:$("observations").value,};$("formMessage").textContent="Salvando no banco...";try{await api("/api/estoque",{method:"POST",body:JSON.stringify(payload)});$("formMessage").style.color="#18836c";$("formMessage").textContent="Registro salvo com sucesso!";$("stockForm").reset();$("recordDate").value=localDate();$("metaDate").textContent=fmtDate(localDate());await loadRecords()}catch(err){$("formMessage").style.color="#b23b43";$("formMessage").textContent=err.message}});
+$("stockForm").addEventListener("submit",async e=>{e.preventDefault();const tank1=document.querySelector('input[name="tankinho1_state"]:checked')?.value||"";const tank2=document.querySelector('input[name="tankinho2_state"]:checked')?.value||"";const beater=document.querySelector('input[name="beater"]:checked')?.value||"";const totals=calculateStock();const payload={date:$("recordDate").value,deposit_1:$("deposit1").value,deposit_2:$("deposit2").value,deposit_3:$("deposit3").value,tankinho_1:tank1,tankinho_2:tank2,beater,outside_volume:$("outsideVolume").value,outside_unit:"litros",observations:$("observations").value,};$("formMessage").textContent="Salvando no banco...";try{await api("/api/estoque",{method:"POST",body:JSON.stringify(payload)});$("formMessage").style.color="#18836c";$("formMessage").textContent="Registro salvo com sucesso!";$("stockForm").reset();$("recordDate").value=localDate();$("metaDate").textContent=fmtDate(localDate());calculateStock();await loadRecords()}catch(err){$("formMessage").style.color="#b23b43";$("formMessage").textContent=err.message}});
 async function loadRecords(){try{const data=await api("/api/estoque");const list=$("recordsList");if(!data.records.length){list.textContent="Nenhum registro encontrado.";return}list.innerHTML=data.records.slice(0,8).map(r=>'<div class="record"><div><strong>'+esc(r.operator)+'</strong><br><span>'+esc(fmtDate(r.date))+'</span></div><div>'+esc(r.deposit_levels_cm?.deposit_1||"—")+' / '+esc(r.deposit_levels_cm?.deposit_2||"—")+' / '+esc(r.deposit_levels_cm?.deposit_3||"—")+' cm</div></div>').join("")}catch(err){$("recordsList").textContent=err.message}}
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 (async()=>{try{const data=await api("/api/auth/me");showApp(data.user)}catch{showLogin()}})();
