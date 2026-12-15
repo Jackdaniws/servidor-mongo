@@ -150,6 +150,14 @@ body{background:linear-gradient(180deg,#eaf0f3 0,#f4f6f7 300px);font-family:Inte
 .stock-liters-line{font-size:14px;color:#e0ecef;margin-bottom:9px}
 .stock-total-card small{font-size:11px;color:#c3d8de}
 
+
+.records .record-full{display:block;padding:16px 2px}
+.record-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.record-head>strong{color:#17634f;font-size:15px;white-space:nowrap}
+.record-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 14px;margin-top:12px;color:#52636b;font-size:12px}
+.record-observation{margin-top:10px;padding:9px 11px;border-radius:8px;background:#f3f6f7;color:#45565e;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:540px){.record-details{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
@@ -299,7 +307,7 @@ function resetStockForm(preserveMessage=false){
 }
 $("clearBtn").addEventListener("click",resetStockForm);
 $("stockForm").addEventListener("submit",async e=>{e.preventDefault();const tank1=document.querySelector('input[name="tankinho1_state"]:checked')?.value||"";const tank2=document.querySelector('input[name="tankinho2_state"]:checked')?.value||"";const beater=document.querySelector('input[name="beater"]:checked')?.value||"";calculateStock();const payload={date:$("recordDate").value,deposit_1:$("deposit1").value,deposit_2:$("deposit2").value,deposit_3:$("deposit3").value,tankinho_1:tank1,tankinho_2:tank2,beater,outside_volume:$("outsideVolume").value,outside_unit:"litros",observations:$("observations").value,};$("formMessage").textContent="Salvando no banco...";try{await api("/api/estoque",{method:"POST",body:JSON.stringify(payload)});$("formMessage").style.color="#18836c";$("formMessage").textContent="Registro salvo com sucesso!";resetStockForm(true);await loadRecords()}catch(err){$("formMessage").style.color="#b23b43";$("formMessage").textContent=err.message}});
-async function loadRecords(){try{const data=await api("/api/estoque");const list=$("recordsList");if(!data.records.length){list.textContent="Nenhum registro encontrado.";return}list.innerHTML=data.records.slice(0,8).map(r=>'<div class="record"><div><strong>'+esc(r.operator)+'</strong><br><span>'+esc(fmtDate(r.date))+'</span></div><div>'+esc(r.deposit_levels_cm?.deposit_1||"—")+' / '+esc(r.deposit_levels_cm?.deposit_2||"—")+' / '+esc(r.deposit_levels_cm?.deposit_3||"—")+' cm</div></div>').join("")}catch(err){$("recordsList").textContent=err.message}}
+async function loadRecords(){try{const data=await api("/api/estoque");const list=$("recordsList");if(!data.records.length){list.textContent="Nenhum registro encontrado.";return}list.innerHTML=data.records.map(r=>'<article class="record record-full"><div class="record-head"><div><strong>'+esc(r.operator)+'</strong><br><span>'+esc(fmtDate(r.date))+'</span></div><strong>'+Number(r.total_kg||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})+' kg</strong></div><div class="record-details"><span>Depósitos: '+esc(r.deposit_levels_cm?.deposit_1??"—")+' / '+esc(r.deposit_levels_cm?.deposit_2??"—")+' / '+esc(r.deposit_levels_cm?.deposit_3??"—")+' cm</span><span>Volume: '+Number(r.total_liters||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})+' L</span><span>Tanquinho 1: '+esc(r.tankinho_1||"—")+'</span><span>Tanquinho 2: '+esc(r.tankinho_2||"—")+'</span><span>Batedor: '+esc(r.beater||"—")+'</span><span>Fora do estoque: '+esc(r.outside_stock??"—")+' L</span></div>'+(r.observations?'<div class="record-observation"><strong>Observações:</strong> '+esc(r.observations)+'</div>':'')+'</article>').join("")}catch(err){$("recordsList").textContent=err.message}}
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 (async()=>{try{const data=await api("/api/auth/me");showApp(data.user)}catch{showLogin()}})();
 </script>
