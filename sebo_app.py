@@ -120,13 +120,13 @@ def list_records():
     user = authenticated_user()
     if not user:
         return jsonify({"ok": False, "error": "Não autenticado."}), 401
-    documents = registros.find({}).sort("dataHora", -1).limit(30)
+    documents = registros.find({}).sort([("dataRegistro", -1), ("dataHora", -1)])
     records = []
     for document in documents:
         records.append({
             "id": str(document.get("_id", "")),
             "operator": str(document.get("colaborador", "—")),
-            "date": str(document.get("dataHora", ""))[:10],
+            "date": str(document.get("dataRegistro") or document.get("dataHora", ""))[:10],
             "deposit_levels_cm": {
                 "deposit_1": document.get("tanque1Cm"),
                 "deposit_2": document.get("tanque2Cm"),
