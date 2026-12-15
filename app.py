@@ -261,6 +261,21 @@ def api_shipments():
     return jsonify({"ok": True, "saved": {"updated_at": now}, "versions": versions}), 200
 
 
+
+@app.route("/api/shipments/<shipment_id>", methods=["DELETE"])
+def api_delete_shipment(shipment_id):
+    user = usuario_autenticado()
+    if not user:
+        return jsonify({"ok": False, "error": "Não autenticado."}), 401
+    if str(session.get("user", {}).get("role", "")).strip().upper() != "ADM":
+        return jsonify({"ok": False, "error": "Apenas ADM pode apagar carregamentos."}), 403
+
+    shipment_id = str(shipment_id).strip()
+    result = carregamentos.delete_one({"id": shipment_id})
+    if result.deleted_count == 0:
+        return jsonify({"ok": False, "error": "Carregamento não encontrado."}), 404
+    return jsonify({"ok": True, "deleted_id": shipment_id}), 200
+
 # CADASTRO: POST /cadastro com {"usuario": "...", "senha": "..."}
 @app.route("/cadastro", methods=["POST"])
 def cadastrar_usuario():
