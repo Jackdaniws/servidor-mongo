@@ -1,3 +1,25 @@
-flask
-pymongo[srv]
-gunicorn
+# Integração de carregamentos
+
+## Como os aplicativos compartilham dados
+
+- O servidor Flask (`app.py`) serve a página web em `/` e mantém os registros na coleção MongoDB `carregamentos`.
+- A página web usa `/api/shipments` para consultar e salvar os registros.
+- A atividade `CarregamentosActivity` abre a página do mesmo servidor dentro do Android.
+- A página usa o mesmo login MongoDB já utilizado pelo aplicativo Android.
+
+## Publicação no Render
+
+O repositório do serviço precisa conter `app.py`, `requirements.txt` e a pasta `app home` com `index.html`, `manifest.json` e `sw.js`.
+
+- Build command: `pip install -r requirements.txt`
+- Start command: `gunicorn app:app`
+- Mantenha `MONGO_URI` configurada no serviço.
+- Configure `FLASK_SECRET_KEY` como um segredo persistente no ambiente do Render. Isso mantém as sessões válidas entre reinicializações.
+
+O Render documenta esse formato de publicação para Flask: https://render.com/docs/deploy-flask.
+
+## Importar os registros locais
+
+`migrate_carregamentos.py` lê `app home/dados.json` e preserva o que já existir no MongoDB. Primeiro rode sem opções para simular. Depois de conferir as contagens, use `--apply` para inserir somente os IDs ainda ausentes. O script não altera o arquivo local.
+
+Não publique `dados.json`, `usuarios.json`, `.session_secret`, a pasta `backups`, nem valores de `MONGO_URI` ou `FLASK_SECRET_KEY` no repositório.
