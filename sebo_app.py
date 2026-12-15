@@ -63,6 +63,20 @@ def authenticated_user():
 def home():
     return send_from_directory(SEBO_DIR, "index.html")
 
+@app.get("/manifest.json")
+def pwa_manifest():
+    response = send_from_directory(SEBO_DIR, "manifest.json", mimetype="application/manifest+json")
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+@app.get("/sw.js")
+def pwa_service_worker():
+    response = send_from_directory(SEBO_DIR, "sw.js", mimetype="application/javascript")
+    response.headers["Cache-Control"] = "no-cache"
+    response.headers["Service-Worker-Allowed"] = "/"
+    return response
+
 
 @app.get("/healthz")
 def health():
