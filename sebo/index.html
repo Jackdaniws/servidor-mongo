@@ -313,17 +313,8 @@ async function loadRecords(){try{const data=await api("/api/estoque");const list
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 (async()=>{try{const data=await api("/api/auth/me");showApp(data.user)}catch{showLogin()}})();
 </script>
-<button id="installAppBtn" class="install-app" type="button" aria-label="Instalar Servidor de Sebo">＋ Instalar aplicativo</button>
 <script>
-let deferredInstallPrompt=null;
-const installButton=document.getElementById("installAppBtn");
-window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferredInstallPrompt=event;installButton.hidden=false;});
-installButton.addEventListener("click",async()=>{
-  if(deferredInstallPrompt){deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;installButton.hidden=true;return;}
-  const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
-  alert(isIOS?"Para instalar no iPhone: toque em Compartilhar e escolha \"Adicionar à Tela de Início\".":"Se a opção de instalação não aparecer, abra o menu do navegador e escolha \"Instalar aplicativo\" ou \"Adicionar à tela inicial\". Use o endereço HTTPS do sistema.");
-});
-window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js",{scope:"/"}).catch(error=>console.error("Falha ao registrar o modo instalável:",error)));}
+
 </script>
 </body></html>
