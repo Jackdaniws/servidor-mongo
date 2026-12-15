@@ -2029,13 +2029,14 @@
             </div>
 
             <div class="form-group">
-              <label for="fOrdemPedido">Ordem / Pedido (opcional)</label>
+              <label for="fOrdemPedido">Ordem / Pedido *</label>
               <input
                 type="text"
                 id="fOrdemPedido"
                 list="fOrdemPedidoOptions"
                 placeholder="Digite ou selecione uma ordem programada"
                 autocomplete="off"
+                required
                 oninput="handleScheduledOrderInput()"
                 onchange="handleScheduledOrderInput()"
               />
@@ -2059,12 +2060,12 @@
 
             <div class="form-group full">
               <label for="fDetalhe" id="fDetalheLabel">QUANTIDADE BIG BAG *</label>
-              <input type="text" id="fDetalhe" placeholder="Ex: 24 Big Bags" required />
+              <input type="text" id="fDetalhe" placeholder="Ex: 24 Big Bags" />
             </div>
 
             <div class="form-group">
               <label for="fMotorista">Nome do Motorista *</label>
-              <input type="text" id="fMotorista" placeholder="Ex: João Carlos Silva" required />
+              <input type="text" id="fMotorista" placeholder="Ex: João Carlos Silva" />
             </div>
 
             <div class="form-group">
@@ -2074,7 +2075,7 @@
 
             <div class="form-group">
               <label for="fDestino">Cliente / Destino *</label>
-              <input type="text" id="fDestino" placeholder="Ex: BRF - Chapecó / SC" required />
+              <input type="text" id="fDestino" placeholder="Ex: BRF - Chapecó / SC" />
             </div>
 
             <div class="form-group">
@@ -2286,7 +2287,12 @@
     }
 
     function getOrderNumber(s) {
-      return (s && (s.ordemPedido || s.carreta)) || "-";
+      return (s && (s.ordemPedido || s.carreta)) || "*****";
+    }
+
+    function displayMissing(value) {
+      const text = String(value ?? "").trim();
+      return text || "*****";
     }
 
     function getCurrentDateTimeStr() {
@@ -3105,10 +3111,10 @@
       const produto = getBaseProductFromType(tipo);
       const detalheCarga = document.getElementById("fDetalhe").value.trim();
       const motorista = document.getElementById("fMotorista").value.trim();
-      const transportadora = document.getElementById("fTransportadora").value.trim() || "Não informada";
+      const transportadora = document.getElementById("fTransportadora").value.trim();
       const destino = document.getElementById("fDestino").value.trim();
       const operador = document.getElementById("fOperador").value.trim() || currentUser?.name || "Operador Expedição";
-      const obs = document.getElementById("fObs").value.trim() || "Chegada registrada no Painel Inicial.";
+      const obs = document.getElementById("fObs").value.trim();
 
       const maxNum = shipments.reduce((max, s) => Math.max(max, parseInt(s.id, 10) || 4200), 4200);
       const newId = String(maxNum + 1);
@@ -3215,13 +3221,13 @@
         rowsHtml += `
           <tr class="${rowClass}" style="${isLaudosYellowActive(s) && !s.rejected ? "background:#fef9c3;" : ""}" onclick="selectedId='${escapeAttr(s.id)}'; switchView('list');">
             <td>
-              <strong>${escapeHtml(s.cavalo)}</strong><br/>
+              <strong>${escapeHtml(displayMissing(s.cavalo))}</strong><br/>
               <span style="font-size:11px; color:#64748b;">#${escapeHtml(s.id)} • Ordem: ${escapeHtml(ordemLabel)}</span>
             </td>
             <td>
-              <span class="badge ${s.produto === "FARINHA" ? "badge-farinha" : "badge-sebo"}">${escapeHtml(s.tipo)}</span>
+              <span class="badge ${s.produto === "FARINHA" ? "badge-farinha" : "badge-sebo"}">${escapeHtml(displayMissing(s.tipo))}</span>
             </td>
-            <td style="font-size:12px;">${escapeHtml(s.destino)}</td>
+            <td style="font-size:12px;">${escapeHtml(displayMissing(s.destino))}</td>
             <td>
               <span style="font-size:12px; font-weight:700; color:${st.color};">${escapeHtml(st.text)}</span><br/>
               <span style="font-size:11px; color:#64748b;">Etapa ${Math.min(s.currentStep, 7)}/7</span>
@@ -3335,10 +3341,10 @@
         card.innerHTML = `
           <div class="card-top">
             <span class="card-id" style="${s.rejected ? "color:#991b1b;" : ""}">Carregamento #${escapeHtml(s.id)} ${s.rejected ? "• REPROVADO" : (isYellow ? "• AGUARDANDO LAUDOS" : "")}</span>
-            <span class="badge ${s.produto === "FARINHA" ? "badge-farinha" : "badge-sebo"}">${escapeHtml(s.tipo)}</span>
+            <span class="badge ${s.produto === "FARINHA" ? "badge-farinha" : "badge-sebo"}">${escapeHtml(displayMissing(s.tipo))}</span>
           </div>
-          <div class="card-plate" style="${s.rejected ? "color:#991b1b;" : ""}">${escapeHtml(s.cavalo)} / ${escapeHtml(ordemLabel)}</div>
-          <div class="card-client" style="${s.rejected ? "color:#b91c1c;" : ""}">${escapeHtml(s.destino)} • ${volLabel}: ${escapeHtml(s.detalheCarga)}</div>
+          <div class="card-plate" style="${s.rejected ? "color:#991b1b;" : ""}">${escapeHtml(displayMissing(s.cavalo))} / ${escapeHtml(ordemLabel)}</div>
+          <div class="card-client" style="${s.rejected ? "color:#b91c1c;" : ""}">${escapeHtml(displayMissing(s.destino))} • ${volLabel}: ${escapeHtml(displayMissing(s.detalheCarga))}</div>
           ${delayInfo ? `<span class="delay-chip">⏱ Atenção: ${escapeHtml(delayInfo.stage)} há ${escapeHtml(delayInfo.elapsedLabel)}</span>` : ""}
           <div class="card-bottom">
             <div style="display:flex; align-items:center; gap:6px; flex:1;">
@@ -3531,7 +3537,7 @@
           <div class="banner-top">
             <div class="plates-box">
               <div class="plate-item">
-                <strong>${escapeHtml(s.cavalo)}</strong>
+                <strong>${escapeHtml(displayMissing(s.cavalo))}</strong>
                 <span>Cavalo</span>
               </div>
               <div class="plate-divider">/</div>
@@ -3542,21 +3548,39 @@
             </div>
             <div class="product-box">
               <div class="product-tag ${s.produto === "SEBO" ? "sebo" : ""}">
-                📦 ${escapeHtml(s.produto)} • ${escapeHtml(s.tipo)}
+                📦 ${escapeHtml(displayMissing(s.produto))} • ${escapeHtml(displayMissing(s.tipo))}
               </div>
-              <div class="product-meta">${escapeHtml(volLabel)}: <strong>${escapeHtml(s.detalheCarga)}</strong></div>
+              <div class="product-meta">${escapeHtml(volLabel)}: <strong>${escapeHtml(displayMissing(s.detalheCarga))}</strong></div>
             </div>
           </div>
 
           <div class="banner-grid">
-            <div class="meta-row"><span>Motorista: </span><strong>${escapeHtml(s.motorista)}</strong></div>
-            <div class="meta-row"><span>Transportadora: </span><strong>${escapeHtml(s.transportadora)}</strong></div>
-            <div class="meta-row"><span>Tipo Produto: </span><strong>${escapeHtml(s.tipo)}</strong></div>
-            <div class="meta-row"><span>Destino: </span><strong>${escapeHtml(s.destino)}</strong></div>
+            <div class="meta-row"><span>Motorista: </span><strong>${escapeHtml(displayMissing(s.motorista))}</strong></div>
+            <div class="meta-row"><span>Transportadora: </span><strong>${escapeHtml(displayMissing(s.transportadora))}</strong></div>
+            <div class="meta-row"><span>Tipo Produto: </span><strong>${escapeHtml(displayMissing(s.tipo))}</strong></div>
+            <div class="meta-row"><span>Destino: </span><strong>${escapeHtml(displayMissing(s.destino))}</strong></div>
             <div class="meta-row"><span>Chegada: </span><strong>${escapeHtml(s.timestamps[0] || s.times[0] || "--:--")}</strong></div>
-            <div class="meta-row"><span>Operador: </span><strong>${escapeHtml(s.operador)}</strong></div>
+            <div class="meta-row"><span>Operador: </span><strong>${escapeHtml(displayMissing(s.operador))}</strong></div>
           </div>
         </div>
+
+        ${adminUser ? `
+          <div class="panel-box" style="margin-top:14px; border:1px solid #93c5fd;">
+            <div class="panel-box-header"><div><h2>🛡️ Edição dos Dados do Registro (ADM)</h2><p>O ADM pode corrigir os dados mesmo depois de o carregamento ter sido criado ou finalizado.</p></div></div>
+            <div class="form-grid">
+              <div class="form-group"><label>Placa do Cavalo *</label><input id="admCavalo" value="${escapeAttr(s.cavalo || "")}" /></div>
+              <div class="form-group"><label>Ordem / Pedido *</label><input id="admOrdemPedido" value="${escapeAttr(s.ordemPedido || s.carreta || "")}" /></div>
+              <div class="form-group"><label>Tipo do Produto</label><select id="admTipo"><option value="">*****</option><option value="FARINHA EXPORTAÇÃO" ${s.tipo === "FARINHA EXPORTAÇÃO" ? "selected" : ""}>FARINHA EXPORTAÇÃO</option><option value="FARINHA MI" ${s.tipo === "FARINHA MI" ? "selected" : ""}>FARINHA MI</option><option value="SEBO EXPORTAÇÃO" ${s.tipo === "SEBO EXPORTAÇÃO" ? "selected" : ""}>SEBO EXPORTAÇÃO</option><option value="SEBO MI" ${s.tipo === "SEBO MI" ? "selected" : ""}>SEBO MI</option></select></div>
+              <div class="form-group"><label>Descrição do Produto</label><input id="admProduto" value="${escapeAttr(s.produto || "")}" /></div>
+              <div class="form-group"><label>${escapeHtml(volLabel)}</label><input id="admDetalheCarga" value="${escapeAttr(s.detalheCarga || "")}" /></div>
+              <div class="form-group"><label>Motorista</label><input id="admMotorista" value="${escapeAttr(s.motorista || "")}" /></div>
+              <div class="form-group"><label>Transportadora</label><input id="admTransportadora" value="${escapeAttr(s.transportadora || "")}" /></div>
+              <div class="form-group"><label>Cliente / Destino</label><input id="admDestino" value="${escapeAttr(s.destino || "")}" /></div>
+              <div class="form-group"><label>Operador Responsável</label><input id="admOperador" value="${escapeAttr(s.operador || "")}" /></div>
+            </div>
+            <div class="form-actions"><button type="button" class="btn-primary" onclick="saveAdminShipmentFields('${escapeAttr(s.id)}')">💾 Salvar dados do registro</button></div>
+          </div>
+        ` : ""}
 
         <div class="section-label">Checklist de Carregamento (7 Etapas)</div>
         <div class="stepper">
@@ -3578,6 +3602,35 @@
           </section>
         </div>
       `;
+    }
+
+    async function saveAdminShipmentFields(id) {
+      if (!isAdmin()) { showToast("Apenas ADM pode alterar os dados principais do registro.", false); return; }
+      const shipment = shipments.find(item => String(item.id) === String(id));
+      if (!shipment) return;
+      const cavalo = document.getElementById("admCavalo").value.trim().toUpperCase();
+      const ordemPedido = document.getElementById("admOrdemPedido").value.trim();
+      if (!cavalo || !ordemPedido) { showToast("Placa e Ordem / Pedido são obrigatórios.", false); return; }
+      lastActionBackup = JSON.parse(JSON.stringify(shipments));
+      const oldData = Object.fromEntries(["cavalo","ordemPedido","tipo","produto","detalheCarga","motorista","transportadora","destino","operador"].map(key => [key, shipment[key]]));
+      shipment.cavalo = cavalo;
+      shipment.ordemPedido = ordemPedido;
+      shipment.carreta = ordemPedido;
+      shipment.tipo = document.getElementById("admTipo").value;
+      shipment.produto = document.getElementById("admProduto").value.trim();
+      shipment.detalheCarga = document.getElementById("admDetalheCarga").value.trim();
+      shipment.motorista = document.getElementById("admMotorista").value.trim();
+      shipment.transportadora = document.getElementById("admTransportadora").value.trim();
+      shipment.destino = document.getElementById("admDestino").value.trim();
+      shipment.operador = document.getElementById("admOperador").value.trim();
+      if (!Object.keys(oldData).some(key => oldData[key] !== shipment[key])) { showToast("Nenhuma alteração foi feita.", false); return; }
+      const now = getCurrentDateTimeStr();
+      shipment.lastUpdate = `${now} — dados corrigidos por ADM (${currentUser?.name || "ADM"})`;
+      shipment.activityLog = Array.isArray(shipment.activityLog) ? shipment.activityLog : [];
+      shipment.activityLog.push({action:"Dados principais do carregamento alterados pelo ADM",user:currentUser?.name || "ADM",at:now});
+      renderAllViews();
+      await saveShipmentsToServer();
+      showToast("Dados do carregamento atualizados pelo ADM.", false);
     }
 
     async function deleteShipment(id) {
@@ -3834,17 +3887,17 @@
               <span style="font-size:11px; color:#64748b;">${escapeHtml(s.dataLiberacao || s.dataRegistro)}</span>
             </td>
             <td>
-              <strong>${escapeHtml(s.cavalo)}</strong><br/>
-              <span style="font-size:11px; color:#64748b;">Ordem: ${escapeHtml(ordemLabel)} • Mot: ${escapeHtml(s.motorista)}</span>
+              <strong>${escapeHtml(displayMissing(s.cavalo))}</strong><br/>
+              <span style="font-size:11px; color:#64748b;">Ordem: ${escapeHtml(ordemLabel)} • Mot: ${escapeHtml(displayMissing(s.motorista))}</span>
             </td>
             <td>
-              <span class="badge ${s.produto === "FARINHA" ? "badge-farinha" : "badge-sebo"}">${escapeHtml(s.tipo)}</span>
-              <div style="font-size:12px; font-weight:600; margin-top:4px;">Produto: ${escapeHtml(s.produto)}</div>
-              <div style="font-size:11px; color:#64748b;">${escapeHtml(volLabel)}: ${escapeHtml(s.detalheCarga)}</div>
+              <span class="badge ${s.produto === "FARINHA" ? "badge-farinha" : "badge-sebo"}">${escapeHtml(displayMissing(s.tipo))}</span>
+              <div style="font-size:12px; font-weight:600; margin-top:4px;">Produto: ${escapeHtml(displayMissing(s.produto))}</div>
+              <div style="font-size:11px; color:#64748b;">${escapeHtml(volLabel)}: ${escapeHtml(displayMissing(s.detalheCarga))}</div>
             </td>
             <td>
-              <strong>${escapeHtml(s.destino)}</strong><br/>
-              <span style="font-size:11px; color:#64748b;">Op: ${escapeHtml(s.operador)}</span>
+              <strong>${escapeHtml(displayMissing(s.destino))}</strong><br/>
+              <span style="font-size:11px; color:#64748b;">Op: ${escapeHtml(displayMissing(s.operador))}</span>
             </td>
             <td>
               <div class="timeline-chips">${chips}</div>
@@ -3997,21 +4050,21 @@
           <div class="panel-box-header" style="margin-bottom:0;">
             <div>
               <h2>📄 Relatório de Carregamento — #${escapeHtml(s.id)}</h2>
-              <p>Vinculado exclusivamente ao carregamento #${escapeHtml(s.id)} • Placa ${escapeHtml(s.cavalo)} • Ordem/Pedido ${escapeHtml(ordemLabel)}</p>
+              <p>Vinculado exclusivamente ao carregamento #${escapeHtml(s.id)} • Placa ${escapeHtml(displayMissing(s.cavalo))} • Ordem/Pedido ${escapeHtml(ordemLabel)}</p>
             </div>
             <button type="button" class="btn-outline" onclick="window.print()">🖨️ Imprimir Relatório</button>
           </div>
 
           <div class="report-meta-grid">
             <div><span>ID DO CARREGAMENTO</span><strong>#${escapeHtml(s.id)}</strong></div>
-            <div><span>PLACA DO CAVALO</span><strong>${escapeHtml(s.cavalo)}</strong></div>
+            <div><span>PLACA DO CAVALO</span><strong>${escapeHtml(displayMissing(s.cavalo))}</strong></div>
             <div><span>ORDEM / PEDIDO</span><strong>${escapeHtml(ordemLabel)}</strong></div>
-            <div><span>TIPO / PRODUTO</span><strong>${escapeHtml(s.tipo)} (${escapeHtml(s.produto)})</strong></div>
-            <div><span>${escapeHtml(volLabel)}</span><strong>${escapeHtml(s.detalheCarga)}</strong></div>
-            <div><span>CLIENTE / DESTINO</span><strong>${escapeHtml(s.destino)}</strong></div>
-            <div><span>MOTORISTA</span><strong>${escapeHtml(s.motorista)}</strong></div>
-            <div><span>TRANSPORTADORA</span><strong>${escapeHtml(s.transportadora)}</strong></div>
-            <div><span>OPERADOR RESPONSÁVEL</span><strong>${escapeHtml(s.operador)}</strong></div>
+            <div><span>TIPO / PRODUTO</span><strong>${escapeHtml(displayMissing(s.tipo))} (${escapeHtml(displayMissing(s.produto))})</strong></div>
+            <div><span>${escapeHtml(volLabel)}</span><strong>${escapeHtml(displayMissing(s.detalheCarga))}</strong></div>
+            <div><span>CLIENTE / DESTINO</span><strong>${escapeHtml(displayMissing(s.destino))}</strong></div>
+            <div><span>MOTORISTA</span><strong>${escapeHtml(displayMissing(s.motorista))}</strong></div>
+            <div><span>TRANSPORTADORA</span><strong>${escapeHtml(displayMissing(s.transportadora))}</strong></div>
+            <div><span>OPERADOR RESPONSÁVEL</span><strong>${escapeHtml(displayMissing(s.operador))}</strong></div>
           </div>
 
           <div>
