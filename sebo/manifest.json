@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Servidor de Sebo | Minerva Ingredients",
+  "short_name": "Servidor de Sebo",
+  "description": "Controle de volume e registros de estoque de sebo.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f2f5f7",
+  "theme_color": "#203c46",
+  "icons": [
+    { "src": "/sebo/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
