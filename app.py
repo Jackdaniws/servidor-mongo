@@ -367,7 +367,7 @@ def api_list_notifications():
     if not user:
         return jsonify({"ok": False, "error": "Não autenticado."}), 401
 
-    documents = list(notificacoes.find().sort("created_at", -1).limit(200))
+    documents = list(notificacoes.find().sort("created_at", -1))
     items = []
     for document in documents:
         items.append({
