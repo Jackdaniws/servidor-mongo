@@ -136,7 +136,7 @@ def usuario_publico(doc: dict) -> dict:
 
 @app.route("/api/auth/session", methods=["GET"])
 def api_auth_session():
-    user = session.get("user")
+    user = usuario_autenticado()
     return jsonify({"authenticated": bool(user), "user": user}), 200
 
 
@@ -194,8 +194,20 @@ def api_auth_create_user():
 
 
 def usuario_autenticado():
-    user = session.get("user")
-    return user if isinstance(user, dict) and user.get("username") else None
+    session_user = session.get("user")
+    if not isinstance(session_user, dict) or not session_user.get("username"):
+        return None
+
+    username = str(session_user["username"]).strip().lower()
+    account = usuarios.find_one({"usuario": username}, {"_id": 0, "usuario": 1, "role": 1})
+    if not account:
+        session.clear()
+        return None
+
+    user = dict(session_user)
+    user["username"] = username
+    user["role"] = str(account.get("role", "OPERACIONAL")).strip().upper()
+    return user
 
 
 @app.route("/api/admin/users", methods=["GET"])
@@ -203,7 +215,7 @@ def api_admin_list_users():
     user = usuario_autenticado()
     if not user:
         return jsonify({"ok": False, "error": "Não autenticado."}), 401
-    if str(session.get("user", {}).get("role", "")).strip().upper() != "ADM":
+    if str(user.get("role", "")).strip().upper() != "ADM":
         return jsonify({"ok": False, "error": "Apenas ADM pode administrar usuários."}), 403
 
     documents = usuarios.find({}, {"_id": 0, "usuario": 1, "nome": 1, "role": 1}).sort("usuario", ASCENDING)
@@ -223,7 +235,7 @@ def api_admin_change_user_password(username):
     user = usuario_autenticado()
     if not user:
         return jsonify({"ok": False, "error": "Não autenticado."}), 401
-    if str(session.get("user", {}).get("role", "")).strip().upper() != "ADM":
+    if str(user.get("role", "")).strip().upper() != "ADM":
         return jsonify({"ok": False, "error": "Apenas ADM pode alterar senhas."}), 403
 
     data = request.get_json(silent=True)
@@ -239,6 +251,32 @@ def api_admin_change_user_password(username):
         {"$set": {"senha_hash": generate_password_hash(password)}},
     )
     if result.matched_count == 0:
+        return jsonify({"ok": False, "error": "Usuário não encontrado."}), 404
+    return jsonify({"ok": True, "username": normalized_username}), 200
+
+
+@app.route("/api/admin/users/<username>", methods=["DELETE"])
+def api_admin_delete_user(username):
+    user = usuario_autenticado()
+    if not user:
+        return jsonify({"ok": False, "error": "Não autenticado."}), 401
+    if str(user.get("role", "")).strip().upper() != "ADM":
+        return jsonify({"ok": False, "error": "Apenas ADM pode excluir usuários."}), 403
+
+    normalized_username = str(username).strip().lower()
+    if normalized_username == user["username"]:
+        return jsonify({"ok": False, "error": "Você não pode excluir a própria conta."}), 400
+
+    target = usuarios.find_one({"usuario": normalized_username})
+    if not target:
+        return jsonify({"ok": False, "error": "Usuário não encontrado."}), 404
+    if str(target.get("role", "")).strip().upper() == "ADM":
+        admin_count = usuarios.count_documents({"role": {"$regex": "^ADM$", "$options": "i"}})
+        if admin_count <= 1:
+            return jsonify({"ok": False, "error": "Não é possível excluir o último usuário ADM."}), 409
+
+    result = usuarios.delete_one({"usuario": normalized_username})
+    if result.deleted_count == 0:
         return jsonify({"ok": False, "error": "Usuário não encontrado."}), 404
     return jsonify({"ok": True, "username": normalized_username}), 200
 
@@ -312,7 +350,7 @@ def api_delete_shipment(shipment_id):
     user = usuario_autenticado()
     if not user:
         return jsonify({"ok": False, "error": "Não autenticado."}), 401
-    if str(session.get("user", {}).get("role", "")).strip().upper() != "ADM":
+    if str(user.get("role", "")).strip().upper() != "ADM":
         return jsonify({"ok": False, "error": "Apenas ADM pode apagar carregamentos."}), 403
 
     shipment_id = str(shipment_id).strip()
