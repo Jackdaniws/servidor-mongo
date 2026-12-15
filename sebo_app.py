@@ -63,6 +63,11 @@ def authenticated_user():
 def home():
     return send_from_directory(SEBO_DIR, "index.html")
 
+@app.get("/icons/<path:filename>")
+def pwa_icon(filename):
+    return send_from_directory(SEBO_DIR, filename)
+
+
 @app.get("/manifest.json")
 def pwa_manifest():
     response = send_from_directory(SEBO_DIR, "manifest.json", mimetype="application/manifest+json")
