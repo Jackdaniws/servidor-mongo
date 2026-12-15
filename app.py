@@ -51,7 +51,7 @@ except PyMongoError:
     pass
 
 ALLOWED_ROLES = {"ADM", "QUALIDADE", "OPERACIONAL", "VISITANTE"}
-USER_CREATION_GATE_PASSWORD = 'D1061266'
+USER_CREATION_GATE_PASSWORD = os.environ.get("USER_CREATION_GATE_PASSWORD")
 
 
 def obter_colecao(nome: str):
@@ -168,7 +168,7 @@ def api_auth_create_user():
     if not isinstance(data, dict):
         return jsonify({"ok": False, "error": "Envie um objeto JSON válido."}), 400
     gate_password = str(data.get("gate_password", ""))
-    if not hmac.compare_digest(gate_password, USER_CREATION_GATE_PASSWORD):
+    if not USER_CREATION_GATE_PASSWORD or not hmac.compare_digest(gate_password, USER_CREATION_GATE_PASSWORD):
         return jsonify({"ok": False, "error": "Senha de liberação incorreta."}), 403
 
     username = str(data.get("username", "")).strip().lower()
