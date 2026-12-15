@@ -108,6 +108,27 @@ body{background:linear-gradient(180deg,#eaf0f3 0,#f4f6f7 300px);font-family:Inte
 }
 @media(max-width:380px){.meta{grid-template-columns:1fr 1fr}.meta>div:first-child{grid-column:1/-1}.grid{grid-template-columns:1fr}.choice-grid{grid-template-columns:1fr 1fr}}
 
+
+/* Centralização das opções de nível */
+#stockForm .section-title:nth-of-type(2) + .card,
+#stockForm .section-title:nth-of-type(3) + .card{max-width:720px;margin-left:auto;margin-right:auto}
+#stockForm .section-title:nth-of-type(2) + .card .field,
+#stockForm .section-title:nth-of-type(3) + .card .field{align-items:center}
+#stockForm .section-title:nth-of-type(2) + .card .field > label,
+#stockForm .section-title:nth-of-type(3) + .card .field > label{width:100%;max-width:620px;text-align:center;font-size:13px;margin-bottom:3px}
+#stockForm .section-title:nth-of-type(2) + .card .choice-grid,
+#stockForm .section-title:nth-of-type(3) + .card .choice-grid{width:100%;max-width:620px;margin:0 auto;justify-content:center}
+#stockForm .section-title:nth-of-type(2) + .card .choice,
+#stockForm .section-title:nth-of-type(3) + .card .choice{justify-content:center;text-align:center;min-height:50px}
+#stockForm .section-title:nth-of-type(2) + .card .choice span,
+#stockForm .section-title:nth-of-type(3) + .card .choice span{flex:0 1 auto}
+@media(max-width:640px){
+ #stockForm .section-title:nth-of-type(2) + .card,
+ #stockForm .section-title:nth-of-type(3) + .card{max-width:100%}
+ #stockForm .section-title:nth-of-type(2) + .card .choice-grid,
+ #stockForm .section-title:nth-of-type(3) + .card .choice-grid{max-width:100%}
+}
+
 </style>
 </head>
 <body>
