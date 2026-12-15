@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
         root.addView(check, new LinearLayout.LayoutParams(-1, -2));
         check.setOnClickListener(v -> {
             WorkManager.getInstance(this).enqueue(
-                androidx.work.OneTimeWorkRequestBuilder<MonitorWorker>().build());
+                new androidx.work.OneTimeWorkRequest.Builder(MonitorWorker.class).build());
             status.setText("Verificação solicitada. Confira a notificação em instantes.");
         });
 
