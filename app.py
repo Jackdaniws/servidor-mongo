@@ -443,12 +443,19 @@ def api_shipments():
         item.pop("updated_at", None)
         item.pop("_order", None)
         existing = carregamentos.find_one({"id": shipment_id})
+        if not existing and (not str(item.get("cavalo", "")).strip() or not str(item.get("ordemPedido", item.get("carreta", ""))).strip()):
+            return jsonify({"ok": False, "error": "Placa do Cavalo e Ordem / Pedido são obrigatórios para novos carregamentos."}), 400
         try:
             current_step = int(item.get("currentStep", 0) or 0)
         except (TypeError, ValueError):
             return jsonify({"ok": False, "error": "Etapa do carregamento inválida."}), 400
         if current_step >= 7:
             finalized_shipment_ids.add(shipment_id)
+        if existing:
+            protected_fields = ("cavalo", "ordemPedido", "carreta", "tipo", "produto", "detalheCarga", "motorista", "transportadora", "destino", "operador")
+            changed_main_fields = any(existing.get(key) != item.get(key) for key in protected_fields)
+            if changed_main_fields and str(user.get("role", "")).strip().upper() != "ADM":
+                return jsonify({"ok": False, "error": "Apenas ADM pode alterar os dados principais de um carregamento já criado."}), 403
         if user.get("role") not in {"ADM", "QUALIDADE"} and quality_controlled_step_changed(existing, item):
             return jsonify({"ok": False, "error": "Apenas ADM ou QUALIDADE podem alterar as etapas 2, 4 e 5."}), 403
         if existing:
