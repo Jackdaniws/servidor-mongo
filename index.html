@@ -1,0 +1,3715 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Módulo de Carregamento — Farinha & Sebo</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#111e2e" />
+  <style>
+    :root {
+      --navy-900: #111e2e;
+      --navy-800: #1a2d42;
+      --navy-700: #243b55;
+      --bg-app: #f0f2f5;
+      --bg-card: #ffffff;
+      --border-light: #e2e8f0;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --amber-500: #f59e0b;
+      --amber-600: #d97706;
+      --amber-100: #fef3c7;
+      --amber-200: #fde68a;
+      --amber-800: #92400e;
+      --blue-100: #dbeafe;
+      --blue-800: #1e40af;
+      --green-500: #10b981;
+      --green-600: #059669;
+      --green-100: #d1fae5;
+      --green-800: #065f46;
+      --red-600: #dc2626;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    body.locked .topbar,
+    body.locked .subnav,
+    body.locked .view-section {
+      filter: blur(4px);
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* ==================== TELA DE LOGIN ==================== */
+    .login-overlay {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(145deg, rgba(17, 30, 46, 0.94) 0%, rgba(26, 45, 66, 0.96) 100%);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 200;
+    }
+
+    .login-overlay.active {
+      display: flex;
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 410px;
+      background: #ffffff;
+      border-radius: 14px;
+      border: 1px solid var(--border-light);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+    }
+
+    .login-header {
+      background: var(--navy-900);
+      color: #ffffff;
+      padding: 22px 24px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border-bottom: 3px solid var(--amber-500);
+    }
+
+    .login-brand-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+
+    .login-header .brand-sub {
+      color: #cbd5e1;
+    }
+
+    .login-header h1 {
+      font-size: 17px;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    .login-body {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .login-subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .login-form {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .password-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .password-wrapper input {
+      width: 100%;
+      padding-right: 42px;
+    }
+
+    .toggle-pass-btn {
+      position: absolute;
+      right: 10px;
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 15px;
+      color: var(--text-muted);
+      padding: 4px;
+    }
+
+    .login-error {
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fca5a5;
+      border-radius: 7px;
+      padding: 10px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      display: none;
+    }
+
+    .login-error.show {
+      display: block;
+    }
+
+    .login-success {
+      background: var(--green-100);
+      color: var(--green-800);
+      border: 1px solid #6ee7b7;
+      border-radius: 7px;
+      padding: 10px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      display: none;
+    }
+
+    .login-success.show {
+      display: block;
+    }
+
+    .btn-login-submit {
+      width: 100%;
+      justify-content: center;
+      padding: 11px 18px;
+      font-size: 14px;
+      background: var(--amber-500);
+      color: var(--navy-900);
+    }
+
+    .btn-login-submit:hover {
+      background: var(--amber-600);
+      color: #ffffff;
+    }
+
+    .btn-login-submit:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .btn-create-user-trigger {
+      width: 100%;
+      background: #f8fafc;
+      color: var(--navy-900);
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 9px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn-create-user-trigger:hover {
+      background: #f1f5f9;
+      border-color: var(--navy-700);
+    }
+
+    /* ==================== MODAL CRIAR USUÁRIO ==================== */
+    .user-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.68);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 250;
+    }
+
+    .user-modal-overlay.active {
+      display: flex;
+    }
+
+    .user-modal-card {
+      width: 100%;
+      max-width: 410px;
+      background: #ffffff;
+      border-radius: 12px;
+      border: 1px solid var(--border-light);
+      box-shadow: 0 24px 55px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+    }
+
+    .user-modal-header {
+      background: var(--navy-900);
+      color: #ffffff;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid var(--amber-500);
+    }
+
+    .user-modal-header h2 {
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .btn-close-modal {
+      background: none;
+      border: none;
+      color: #cbd5e1;
+      font-size: 18px;
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+
+    .btn-close-modal:hover {
+      color: #ffffff;
+    }
+
+    .user-modal-body {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .btn-logout {
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 6px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn-logout:hover {
+      background: rgba(220, 38, 38, 0.25);
+      border-color: rgba(248, 113, 113, 0.5);
+      color: #ffffff;
+    }
+
+    /* Top Header */
+    .topbar {
+      background-color: var(--navy-900);
+      color: #ffffff;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+
+    .brand-sub {
+      font-size: 10px;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: #94a3b8;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .sync-badge {
+      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .sync-badge.error {
+      background: rgba(220, 38, 38, 0.2);
+      border-color: rgba(248, 113, 113, 0.5);
+      color: #fca5a5;
+    }
+
+    .search-box {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 6px;
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 230px;
+    }
+
+    .search-box input {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #ffffff;
+      font-size: 13px;
+      width: 100%;
+    }
+
+    .search-box input::placeholder {
+      color: #94a3b8;
+    }
+
+    .user-profile {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-left: 14px;
+      border-left: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--amber-500);
+      color: var(--navy-900);
+      font-weight: 700;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .user-info {
+      font-size: 12px;
+      line-height: 1.3;
+    }
+
+    .user-info strong {
+      display: block;
+      font-size: 13px;
+    }
+
+    .user-info span {
+      color: #94a3b8;
+      font-size: 11px;
+    }
+
+    /* Sub Navbar */
+    .subnav {
+      background-color: var(--navy-800);
+      color: #cbd5e1;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .nav-link {
+      padding: 10px 4px;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: color 0.2s;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .nav-link:hover {
+      color: #ffffff;
+    }
+
+    .nav-link.active {
+      color: #ffffff;
+      font-weight: 600;
+      border-bottom-color: var(--amber-500);
+    }
+
+    .clock {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    /* Views Container */
+    .view-section {
+      flex: 1;
+      display: none;
+      overflow: hidden;
+    }
+
+    .view-section.active {
+      display: flex;
+    }
+
+    /* ==================== VIEW 1: PAINEL INICIAL ==================== */
+    .home-dashboard {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    .kpi-card {
+      background: #ffffff;
+      border: 1px solid var(--border-light);
+      border-radius: 10px;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .kpi-value {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--navy-900);
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .home-main-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .panel-box {
+      background: #ffffff;
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      padding: 22px 24px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+
+    .panel-box-header {
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .panel-box-header h2 {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--navy-900);
+    }
+
+    .panel-box-header p {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px 16px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .form-group.full {
+      grid-column: 1 / -1;
+    }
+
+    .form-group label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      padding: 9px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font-size: 13px;
+      color: var(--navy-900);
+      background: #f8fafc;
+      outline: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus,
+    .form-group textarea:focus {
+      border-color: var(--navy-800);
+      background: #ffffff;
+    }
+
+    .form-group input[readonly] {
+      background: #e2e8f0;
+      color: #334155;
+      font-weight: 700;
+      cursor: not-allowed;
+      border-color: #cbd5e1;
+    }
+
+    .autofill-hint {
+      font-size: 11px;
+      color: var(--green-600);
+      font-weight: 600;
+      min-height: 14px;
+    }
+
+    .form-actions {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 6px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-light);
+    }
+
+    .btn-primary {
+      background: var(--navy-900);
+      color: #ffffff;
+      border: none;
+      border-radius: 7px;
+      padding: 10px 20px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.15s;
+    }
+
+    .btn-primary:hover {
+      background: var(--navy-700);
+    }
+
+    .btn-secondary {
+      background: #ffffff;
+      color: var(--text-main);
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-secondary:hover {
+      background: #f1f5f9;
+    }
+
+    /* Tables */
+    .mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .mini-table th {
+      text-align: left;
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-light);
+      background: #f8fafc;
+    }
+
+    .mini-table td {
+      padding: 12px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: middle;
+    }
+
+    .mini-table tr:hover td {
+      background: #f8fafc;
+      cursor: pointer;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 20px;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .empty-state strong {
+      font-size: 14px;
+      color: var(--text-main);
+    }
+
+    .empty-state p {
+      font-size: 12px;
+      max-width: 340px;
+      line-height: 1.4;
+    }
+
+    /* ==================== VIEW 2: LISTA DE CARREGAMENTOS ==================== */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      overflow: hidden;
+    }
+
+    .sidebar {
+      background: #f8fafc;
+      border-right: 1px solid var(--border-light);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .filter-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border-light);
+      background: #ffffff;
+      padding: 0 12px;
+      gap: 4px;
+      overflow-x: auto;
+    }
+
+    .tab-btn {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 12px 8px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .tab-btn.active {
+      color: var(--navy-900);
+      font-weight: 700;
+      border-bottom-color: var(--navy-900);
+    }
+
+    .sidebar-search {
+      padding: 12px 16px;
+      display: flex;
+      gap: 8px;
+      background: #ffffff;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .sidebar-search input {
+      flex: 1;
+      padding: 8px 12px;
+      border: 1px solid var(--border-light);
+      border-radius: 6px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .sidebar-search input:focus {
+      border-color: var(--navy-700);
+    }
+
+    .btn-new {
+      background: var(--navy-800);
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 0 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-new:hover {
+      background: var(--navy-900);
+    }
+
+    .shipment-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ship-card {
+      background: #ffffff;
+      border: 1px solid var(--border-light);
+      border-radius: 10px;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .ship-card:hover {
+      border-color: #94a3b8;
+    }
+
+    .ship-card.selected {
+      border: 2px solid var(--navy-800);
+      background: #f8fafc;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+    }
+
+    .ship-card.laudos-yellow {
+      background: #fef08a !important;
+      border: 2px solid #eab308 !important;
+    }
+
+    .ship-card.laudos-yellow.selected {
+      box-shadow: 0 4px 14px rgba(202, 138, 4, 0.28) !important;
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+
+    .card-id {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .badge-farinha {
+      background: var(--amber-100);
+      color: var(--amber-800);
+    }
+
+    .badge-sebo {
+      background: var(--blue-100);
+      color: var(--blue-800);
+    }
+
+    .card-plate {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--navy-900);
+      margin-bottom: 2px;
+    }
+
+    .card-client {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .card-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .progress-segments {
+      display: flex;
+      gap: 3px;
+      flex: 1;
+      max-width: 110px;
+    }
+
+    .seg {
+      height: 5px;
+      flex: 1;
+      border-radius: 3px;
+      background: #e2e8f0;
+    }
+
+    .seg.done {
+      background: var(--navy-800);
+    }
+
+    .seg.active {
+      background: var(--amber-500);
+    }
+
+    .card-step-count {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .card-status-text {
+      font-size: 11px;
+      font-weight: 600;
+      text-align: right;
+    }
+
+    /* Right Detail Panel */
+    .detail-panel {
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 20px 28px;
+    }
+
+    .detail-panel.laudos-yellow {
+      background: #fefce8 !important;
+    }
+
+    .locked-banner {
+      background: #fffbeb;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .detail-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .detail-title-group h1 {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--navy-900);
+    }
+
+    .detail-title-group p {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .detail-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      background: var(--amber-100);
+      color: var(--amber-800);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 20px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .status-pill.done {
+      background: var(--green-100);
+      color: var(--green-800);
+    }
+
+    .status-pill.laudos {
+      background: #fde047 !important;
+      color: #713f12 !important;
+      border: 1px solid #eab308;
+    }
+
+    .yard-time {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .yard-time strong {
+      color: var(--navy-900);
+    }
+
+    .btn-outline {
+      background: #ffffff;
+      border: 1px solid var(--border-light);
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+    }
+
+    .btn-outline:hover {
+      background: #f8fafc;
+    }
+
+    .btn-adm-reopen {
+      background: var(--navy-900);
+      color: #ffffff;
+      border: 1px solid var(--amber-500);
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-adm-reopen:hover {
+      background: var(--navy-700);
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    /* Dark Vehicle Banner */
+    .vehicle-banner {
+      background: linear-gradient(135deg, var(--navy-900) 0%, var(--navy-700) 100%);
+      color: #ffffff;
+      border-radius: 12px;
+      padding: 18px 22px;
+      margin-bottom: 22px;
+    }
+
+    .vehicle-banner.laudos-yellow {
+      background: linear-gradient(135deg, #a16207 0%, #ca8a04 100%) !important;
+      border: 2px solid #fde047;
+      color: #ffffff;
+    }
+
+    .banner-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding-bottom: 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .plates-box {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .plate-item strong {
+      display: block;
+      font-size: 20px;
+      letter-spacing: 0.4px;
+    }
+
+    .plate-item span {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.78);
+    }
+
+    .plate-divider {
+      font-size: 24px;
+      color: rgba(255, 255, 255, 0.3);
+    }
+
+    .product-box {
+      text-align: right;
+    }
+
+    .product-tag {
+      background: rgba(245, 158, 11, 0.22);
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      color: #fde68a;
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-block;
+      margin-bottom: 5px;
+    }
+
+    .product-tag.sebo {
+      background: rgba(59, 130, 246, 0.22);
+      border-color: rgba(59, 130, 246, 0.55);
+      color: #bfdbfe;
+    }
+
+    .product-meta {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.9);
+    }
+
+    .banner-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px 20px;
+      font-size: 12px;
+    }
+
+    .meta-row span {
+      color: rgba(255, 255, 255, 0.75);
+    }
+
+    .meta-row strong {
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    /* Stepper Timeline */
+    .stepper {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .step-item {
+      display: flex;
+      flex-direction: column;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      gap: 10px;
+    }
+
+    .step-row-main {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .step-item.current {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+    }
+
+    .step-item.laudos-active {
+      background: #fef08a !important;
+      border: 2px solid #eab308 !important;
+    }
+
+    .step-left {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+    }
+
+    .step-circle {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .step-item.completed .step-circle {
+      background: var(--green-500);
+      color: #ffffff;
+    }
+
+    .step-item.current .step-circle {
+      background: #ffffff;
+      border: 2px solid var(--amber-500);
+      color: var(--amber-600);
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
+    }
+
+    .step-item.pending .step-circle {
+      background: #e2e8f0;
+      color: var(--text-muted);
+    }
+
+    .step-content h3 {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--navy-900);
+      margin-bottom: 2px;
+    }
+
+    .step-item.pending .step-content h3 {
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .step-content p {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .step-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .step-time {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--green-600);
+    }
+
+    .step-extra-box {
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px dashed #cbd5e1;
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .step-time-fields {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+
+    .step-time-fields label {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 600;
+      color: var(--navy-900);
+    }
+
+    .step-time-fields input[type="time"] {
+      padding: 5px 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 12px;
+      background: #ffffff;
+    }
+
+    .laudos-toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #854d0e;
+      background: #fef9c3;
+      border: 1px solid #facc15;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .step-obs-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-obs-row span {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .step-obs-row input {
+      flex: 1;
+      padding: 7px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 12px;
+      background: #f8fafc;
+      color: var(--navy-900);
+      outline: none;
+    }
+
+    .step-obs-row input:focus {
+      background: #ffffff;
+      border-color: var(--navy-800);
+    }
+
+    .step-obs-row input:disabled,
+    .notes-bar input:disabled,
+    .step-time-fields input:disabled,
+    button:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .btn-action {
+      background: var(--amber-500);
+      color: var(--navy-900);
+      border: none;
+      border-radius: 7px;
+      padding: 9px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(245, 158, 11, 0.3);
+      transition: background 0.15s;
+    }
+
+    .btn-action:hover {
+      background: var(--amber-600);
+      color: #ffffff;
+    }
+
+    .btn-action.final {
+      background: var(--green-600);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(5, 150, 105, 0.3);
+    }
+
+    .btn-action.final:hover {
+      background: #047857;
+    }
+
+    /* Footer Notes */
+    .detail-footer {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-light);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .notes-bar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .notes-bar input {
+      flex: 1;
+      padding: 8px 12px;
+      border: 1px solid var(--border-light);
+      border-radius: 6px;
+      font-size: 12px;
+      background: #f8fafc;
+    }
+
+    .footer-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .btn-danger-link {
+      background: none;
+      border: none;
+      color: var(--red-600);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* ==================== VIEW 3: HISTÓRICO / ESTOQUE ==================== */
+    .history-toolbar {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .history-toolbar input,
+    .history-toolbar select {
+      padding: 8px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 13px;
+      background: #f8fafc;
+      outline: none;
+    }
+
+    .timeline-chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    .t-chip {
+      font-size: 11px;
+      background: #f1f5f9;
+      color: #334155;
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid #e2e8f0;
+    }
+
+    /* ==================== VIEW 4: RELATÓRIO DE CARREGAMENTO ==================== */
+    .report-layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      overflow: hidden;
+    }
+
+    .report-sidebar {
+      background: #f8fafc;
+      border-right: 1px solid var(--border-light);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .report-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .report-item-btn {
+      text-align: left;
+      background: #ffffff;
+      border: 1px solid var(--border-light);
+      border-radius: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .report-item-btn.active {
+      border: 2px solid var(--navy-800);
+      background: #eff6ff;
+    }
+
+    .report-main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 32px;
+    }
+
+    .report-sheet {
+      background: #ffffff;
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      padding: 24px 28px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .report-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px 18px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-size: 12px;
+    }
+
+    .report-meta-grid div span {
+      display: block;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .report-meta-grid div strong {
+      color: var(--navy-900);
+      font-size: 13px;
+    }
+
+    .report-steps-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .report-steps-table th {
+      text-align: left;
+      background: #f1f5f9;
+      color: var(--navy-900);
+      padding: 10px 12px;
+      border-bottom: 1px solid #cbd5e1;
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+
+    .report-steps-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: top;
+    }
+
+    /* Rejected / Reprovado State */
+    .ship-card.rejected {
+      border: 2px solid #dc2626 !important;
+      background: #fef2f2 !important;
+    }
+
+    .ship-card.rejected.selected {
+      box-shadow: 0 4px 14px rgba(220, 38, 38, 0.22) !important;
+    }
+
+    .vehicle-banner.rejected {
+      background: linear-gradient(135deg, #7f1d1d 0%, #b91c1c 100%) !important;
+      border: 1px solid #fca5a5;
+    }
+
+    .step-item.rejected-step {
+      background: #fef2f2 !important;
+      border: 1px solid #fca5a5 !important;
+    }
+
+    .step-item.rejected-step .step-circle {
+      background: #dc2626 !important;
+      color: #ffffff !important;
+      border-color: #dc2626 !important;
+    }
+
+    .status-pill.rejected {
+      background: #fee2e2 !important;
+      color: #991b1b !important;
+      border: 1px solid #f87171;
+    }
+
+    .btn-reprove {
+      background: #dc2626;
+      color: #ffffff;
+      border: none;
+      border-radius: 7px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(220, 38, 38, 0.25);
+      transition: background 0.15s;
+    }
+
+    .btn-reprove:hover {
+      background: #b91c1c;
+    }
+
+    .btn-reopen {
+      background: #ffffff;
+      color: #991b1b;
+      border: 1px solid #f87171;
+      border-radius: 7px;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-reopen:hover {
+      background: #fee2e2;
+    }
+
+    tr.row-rejected td {
+      background: #fef2f2 !important;
+      color: #991b1b !important;
+      border-bottom-color: #fecaca !important;
+    }
+
+    /* Toast Undo */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 24px;
+      background: var(--navy-900);
+      color: #ffffff;
+      padding: 12px 18px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 13px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.25s ease;
+      z-index: 100;
+    }
+
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .toast button {
+      background: none;
+      border: none;
+      color: var(--amber-500);
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .delay-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 5px;
+      padding: 3px 7px;
+      border-radius: 999px;
+      background: #fff7ed;
+      color: #9a3412;
+      border: 1px solid #fdba74;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .audit-panel {
+      margin-top: 16px;
+      padding: 14px 16px;
+      border: 1px solid var(--border-light);
+      border-radius: 8px;
+      background: #f8fafc;
+    }
+
+    .audit-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+      list-style: none;
+    }
+
+    .audit-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-light);
+      font-size: 12px;
+    }
+
+    .audit-list time {
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    @media (max-width: 1024px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .home-main-grid {
+        grid-template-columns: 1fr;
+      }
+      .workspace,
+      .report-layout {
+        grid-template-columns: 1fr;
+      }
+      .sidebar,
+      .report-sidebar {
+        max-height: 260px;
+      }
+      .report-meta-grid,
+      .banner-grid {
+        grid-template-columns: 1fr;
+      }
+      .search-box {
+        width: 160px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      body { overflow: hidden; }
+      .topbar {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 10px;
+        padding: 10px 12px;
+      }
+      .brand-title { font-size: 13px; }
+      .topbar-right {
+        width: 100%;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .sync-badge { order: 2; font-size: 10px; }
+      .search-box { order: 1; width: 100%; }
+      .user-profile {
+        order: 3;
+        margin-left: auto;
+        padding-left: 8px;
+        gap: 7px;
+      }
+      .user-info strong { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+      .subnav { padding: 0 8px; gap: 8px; }
+      .nav-links { overflow-x: auto; }
+      .nav-link { padding: 10px 9px; font-size: 11px; white-space: nowrap; }
+      .clock { display: none; }
+      .home-dashboard { padding: 12px; gap: 12px; }
+      .kpi-grid { gap: 8px; }
+      .kpi-card { padding: 12px; }
+      .kpi-label { font-size: 10px; }
+      .kpi-value { font-size: 21px; }
+      .kpi-sub { font-size: 10px; }
+      .panel-box { padding: 14px 12px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .form-group.full { grid-column: auto; }
+      .form-actions { flex-direction: column-reverse; }
+      .form-actions button { width: 100%; justify-content: center; }
+      .workspace {
+        display: flex;
+        flex-direction: column;
+        overflow-y: auto;
+        min-height: 0;
+      }
+      .sidebar { flex: none; max-height: 36vh; border-right: 0; border-bottom: 1px solid var(--border-light); }
+      .detail-panel { flex: none; min-height: 58vh; overflow: visible; padding: 14px 12px; }
+      .sidebar-search { padding: 9px; }
+      .sidebar-search input { min-width: 0; }
+      .tab-btn { padding: 10px 7px; font-size: 11px; }
+      .history-toolbar { width: 100%; flex-wrap: wrap; }
+      .history-toolbar input, .history-toolbar select { min-width: 100%; }
+      .mini-table { display: block; width: 100%; overflow-x: auto; }
+      .mini-table th, .mini-table td { white-space: nowrap; }
+      .report-layout { display: flex; flex-direction: column; overflow-y: auto; }
+      .report-sidebar { flex: none; max-height: 25vh; }
+      .report-main { overflow: visible; padding: 12px; }
+      .audit-list li { flex-direction: column; gap: 3px; }
+      .toast { left: 10px; right: 10px; bottom: 10px; justify-content: space-between; }
+    }
+  </style>
+</head>
+<body class="locked">
+
+  <!-- Tela de Login -->
+  <div class="login-overlay active" id="loginOverlay">
+    <div class="login-card" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+      <div class="login-header">
+        <div class="login-brand-icon">🔐</div>
+        <div>
+          <div class="brand-sub">Sistema de Expedição • Farinha & Sebo</div>
+          <h1 id="loginTitle">Acesso ao Módulo de Carregamento</h1>
+        </div>
+      </div>
+
+      <div class="login-body">
+        <p class="login-subtitle">
+          Entre com suas credenciais para registrar chegadas, acompanhar o checklist e gerenciar o histórico.
+        </p>
+
+        <div class="login-error" id="loginError"></div>
+        <div class="login-success" id="loginSuccess"></div>
+
+        <form class="login-form" id="loginForm" onsubmit="handleLogin(event)">
+          <div class="form-group">
+            <label for="loginUsername">Usuário</label>
+            <input
+              type="text"
+              id="loginUsername"
+              name="username"
+              placeholder="Ex: operador"
+              autocomplete="username"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="loginPassword">Senha</label>
+            <div class="password-wrapper">
+              <input
+                type="password"
+                id="loginPassword"
+                name="password"
+                placeholder="Digite sua senha"
+                autocomplete="current-password"
+                required
+              />
+              <button
+                type="button"
+                class="toggle-pass-btn"
+                id="togglePassBtn"
+                onclick="togglePasswordVisibility()"
+                title="Mostrar ou ocultar senha"
+              >👁️</button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primary btn-login-submit" id="loginSubmitBtn">
+            Entrar no Sistema
+          </button>
+        </form>
+
+        <button type="button" class="btn-create-user-trigger" onclick="openCreateUserModal()">
+          ➕ Criar Usuário
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Criar Usuário (Exige apenas a senha de liberação para abrir) -->
+  <div class="user-modal-overlay" id="createUserModal" role="dialog" aria-modal="true" aria-labelledby="createUserTitle">
+    <div class="user-modal-card">
+      <div class="user-modal-header">
+        <h2 id="createUserTitle">➕ Criar Novo Usuário</h2>
+        <button type="button" class="btn-close-modal" onclick="closeCreateUserModal()" title="Fechar">✕</button>
+      </div>
+
+      <div class="user-modal-body">
+        <div class="login-error" id="createUserError"></div>
+
+        <form class="login-form" id="gateForm" onsubmit="handleUnlockCreateUser(event)">
+          <div class="form-group">
+            <label for="gatePasswordInput">Senha para criar usuário *</label>
+            <input
+              type="password"
+              id="gatePasswordInput"
+              placeholder="Digite a senha de liberação"
+              autocomplete="off"
+              required
+            />
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn-secondary" onclick="closeCreateUserModal()">Cancelar</button>
+            <button type="submit" class="btn-primary">Liberar Cadastro</button>
+          </div>
+        </form>
+
+        <form class="login-form" id="newUserForm" style="display:none;" onsubmit="handleCreateUserSubmit(event)">
+          <div class="form-group">
+            <label for="newUserName">Nome completo *</label>
+            <input type="text" id="newUserName" placeholder="Ex: João Carlos Silva" required />
+          </div>
+
+          <div class="form-group">
+            <label for="newUserUsername">Usuário de login *</label>
+            <input type="text" id="newUserUsername" placeholder="Ex: jcarlos" required style="text-transform:lowercase;" />
+          </div>
+
+          <div class="form-group">
+            <label for="newUserRole">Função *</label>
+            <select id="newUserRole" required>
+              <option value="ADM">ADM</option>
+              <option value="QUALIDADE">QUALIDADE</option>
+              <option value="OPERACIONAL" selected>OPERACIONAL</option>
+              <option value="VISITANTE">VISITANTE</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="newUserPassword">Senha *</label>
+            <input type="password" id="newUserPassword" placeholder="Digite a senha do usuário" minlength="4" required />
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn-secondary" onclick="closeCreateUserModal()">Cancelar</button>
+            <button type="submit" class="btn-primary" id="saveNewUserBtn">Salvar Usuário</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">📦</div>
+      <div>
+        <div class="brand-sub">Sistema de Expedição • Farinha & Sebo</div>
+        <div class="brand-title">MÓDULO DE CARREGAMENTO</div>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="sync-badge" id="syncBadge">💾 Aguardando login...</div>
+      <div class="search-box">
+        <span>🔍</span>
+        <input type="text" id="globalSearch" placeholder="Buscar placa, pedido, motorista, cliente..." oninput="handleGlobalSearch()" />
+      </div>
+      <div class="user-profile">
+        <div class="avatar" id="userAvatar">OP</div>
+        <div class="user-info">
+          <strong id="userNameLabel">Operador Expedição</strong>
+          <span id="userRoleLabel">OPERACIONAL</span>
+        </div>
+        <button type="button" class="btn-logout" onclick="handleLogout()" title="Encerrar sessão">Sair</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Sub Nav -->
+  <nav class="subnav">
+    <div class="nav-links">
+      <div class="nav-link active" id="nav-home" onclick="switchView('home')">🏠 Painel Inicial</div>
+      <div class="nav-link" id="nav-list" onclick="switchView('list')">📋 Lista de Carregamentos</div>
+      <div class="nav-link" id="nav-history" onclick="switchView('history')">🕒 Histórico / Estoque</div>
+      <div class="nav-link" id="nav-report" onclick="switchView('report')">📄 Relatório de Carregamento</div>
+    </div>
+    <div class="clock" id="liveClock">--:--</div>
+  </nav>
+
+  <!-- VIEW 1: PAINEL INICIAL (Registro de Chegada + Resumo) -->
+  <section class="view-section active" id="view-home">
+    <div class="home-dashboard">
+
+      <!-- KPIs -->
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <!-- Main Grid: Cadastro + Veículos em Operação -->
+      <div class="home-main-grid">
+
+        <!-- Formulário de Registro de Chegada -->
+        <div class="panel-box">
+          <div class="panel-box-header">
+            <div>
+              <h2>➕ Registrar Chegada / Novo Carregamento</h2>
+              <p>Preencha os dados do veículo para iniciar o checklist de expedição</p>
+            </div>
+          </div>
+
+          <form id="vehicleForm" class="form-grid" onsubmit="handleCreateShipment(event)">
+            <div class="form-group">
+              <label for="fCavalo">Placa do Cavalo *</label>
+              <input
+                type="text"
+                id="fCavalo"
+                placeholder="Ex: BRA-2A24"
+                required
+                style="text-transform:uppercase;"
+                oninput="autofillVehicleFromHistory()"
+                onblur="autofillVehicleFromHistory()"
+              />
+              <span class="autofill-hint" id="autofillHint"></span>
+            </div>
+
+            <div class="form-group">
+              <label for="fOrdemPedido">Ordem / Pedido *</label>
+              <input type="text" id="fOrdemPedido" placeholder="Ex: b/791234-1 / 1234567891011" required />
+            </div>
+
+            <div class="form-group">
+              <label for="fTipo">Tipo do Produto *</label>
+              <select id="fTipo" onchange="updateFormProductFromType()">
+                <option value="FARINHA EXPORTAÇÃO">FARINHA EXPORTAÇÃO</option>
+                <option value="FARINHA MI">FARINHA MI</option>
+                <option value="SEBO EXPORTAÇÃO">SEBO EXPORTAÇÃO</option>
+                <option value="SEBO MI">SEBO MI</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="fProduto">Descrição do Produto (Automática)</label>
+              <input type="text" id="fProduto" value="FARINHA" readonly tabindex="-1" />
+            </div>
+
+            <div class="form-group full">
+              <label for="fDetalhe" id="fDetalheLabel">QUANTIDADE BIG BAG *</label>
+              <input type="text" id="fDetalhe" placeholder="Ex: 24 Big Bags" required />
+            </div>
+
+            <div class="form-group">
+              <label for="fMotorista">Nome do Motorista *</label>
+              <input type="text" id="fMotorista" placeholder="Ex: João Carlos Silva" required />
+            </div>
+
+            <div class="form-group">
+              <label for="fTransportadora">Transportadora</label>
+              <input type="text" id="fTransportadora" placeholder="Ex: TransRápido" />
+            </div>
+
+            <div class="form-group">
+              <label for="fDestino">Cliente / Destino *</label>
+              <input type="text" id="fDestino" placeholder="Ex: BRF - Chapecó / SC" required />
+            </div>
+
+            <div class="form-group">
+              <label for="fOperador">Operador Responsável</label>
+              <input type="text" id="fOperador" value="Operador Expedição" />
+            </div>
+
+            <div class="form-group full">
+              <label for="fObs">Observações Iniciais (Portaria / Vistoria)</label>
+              <input type="text" id="fObs" placeholder="Ex: Veículo aguardando no pátio externo..." />
+            </div>
+
+            <div class="form-actions">
+              <button type="button" class="btn-secondary" onclick="resetVehicleForm()">Limpar Campos</button>
+              <button type="submit" class="btn-primary">✓ Registrar Chegada e Abrir Checklist</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Visão Rápida dos Veículos em Operação -->
+        <div class="panel-box">
+          <div class="panel-box-header">
+            <div>
+              <h2>🚛 Veículos em Operação</h2>
+              <p>Clique em um veículo para acompanhar ou avançar as etapas</p>
+            </div>
+            <button class="btn-outline" onclick="switchView('list')">Ver Lista →</button>
+          </div>
+
+          <div id="homeTableContainer"></div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 2: LISTA DE CARREGAMENTOS -->
+  <section class="view-section" id="view-list">
+    <main class="workspace">
+
+      <!-- Left Column: Shipments List -->
+      <aside class="sidebar">
+        <div class="filter-tabs" id="filterTabs">
+          <button class="tab-btn active" data-filter="all" onclick="setFilter('all')">Todos (0)</button>
+          <button class="tab-btn" data-filter="patio" onclick="setFilter('patio')">No Pátio (0)</button>
+          <button class="tab-btn" data-filter="docs" onclick="setFilter('docs')">Aguard. Docs/NF (0)</button>
+          <button class="tab-btn" data-filter="delayed" onclick="setFilter('delayed')">Atenção (0)</button>
+          <button class="tab-btn" data-filter="liberados" onclick="setFilter('liberados')">Liberados (0)</button>
+        </div>
+
+        <div class="sidebar-search">
+          <input type="text" id="sideSearch" placeholder="Filtrar placa, pedido, motorista, cliente..." oninput="renderList()" />
+          <button class="btn-new" onclick="switchView('home')">+ Novo</button>
+        </div>
+
+        <div class="shipment-list" id="shipmentList"></div>
+      </aside>
+
+      <!-- Right Column: Selected Shipment Detail -->
+      <section class="detail-panel" id="detailPanel"></section>
+
+    </main>
+  </section>
+
+  <!-- VIEW 3: HISTÓRICO / ESTOQUE (Carregamentos Finalizados) -->
+  <section class="view-section" id="view-history">
+    <div class="home-dashboard">
+      <div class="kpi-grid" id="historyKpiGrid"></div>
+
+      <div class="panel-box">
+        <div class="panel-box-header">
+          <div>
+            <h2>📦 Histórico de Carregamentos Finalizados & Baixa de Estoque</h2>
+            <p>Todos os veículos que concluíram a Etapa 7 (Saída / Veículo Liberado) aparecem automaticamente aqui</p>
+          </div>
+          <div class="history-toolbar">
+            <select id="historyTypeFilter" onchange="renderHistory()">
+              <option value="ALL">Todos os Tipos</option>
+              <option value="FARINHA">Apenas FARINHA</option>
+              <option value="SEBO">Apenas SEBO</option>
+              <option value="FARINHA EXPORTAÇÃO">FARINHA EXPORTAÇÃO</option>
+              <option value="FARINHA MI">FARINHA MI</option>
+              <option value="SEBO EXPORTAÇÃO">SEBO EXPORTAÇÃO</option>
+              <option value="SEBO MI">SEBO MI</option>
+            </select>
+            <input type="text" id="historySearch" placeholder="Buscar placa, pedido, motorista, transportadora, cliente..." oninput="renderHistory()" />
+            <button class="btn-outline" onclick="exportHistoryCSV()">⬇️ Exportar CSV</button>
+          </div>
+        </div>
+
+        <div id="historyTableContainer"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 4: RELATÓRIO DE CARREGAMENTO -->
+  <section class="view-section" id="view-report">
+    <div class="report-layout">
+      <aside class="report-sidebar">
+        <div class="sidebar-search">
+          <input type="text" id="reportSearch" placeholder="Buscar placa, pedido, motorista, transportadora, cliente..." oninput="renderReport()" />
+        </div>
+        <div class="report-list" id="reportList"></div>
+      </aside>
+
+      <section class="report-main" id="reportMain"></section>
+    </div>
+  </section>
+
+  <!-- Undo Toast -->
+  <div class="toast" id="undoToast">
+    <span id="toastMessage">Etapa concluída!</span>
+    <button id="undoBtn" onclick="undoLastStep()">Desfazer</button>
+  </div>
+
+  <script>
+    const STEP_DEFINITIONS = [
+      { title: "1. Chegada do Veículo", desc: "Registro de entrada na portaria / pátio", actionLabel: "Registrar Chegada" },
+      { title: "2. Avaliação / Inspeção", desc: "Vistoria de limpeza, odor, umidade e condições do veículo", actionLabel: "Aprovar Vistoria" },
+      { title: "3. Carregamento (Operação)", desc: "Embarque de Big Bags ou bombeamento de Sebo", actionLabel: "Concluir Carregamento" },
+      { title: "4. Documentação de Qualidade (CQ)", desc: "Emissão do Certificado de Análise / Laudo técnico", actionLabel: "Marcar CQ Pronto" },
+      { title: "5. Faturamento (NF-e)", desc: "Envio dos dados de pesagem para emissão fiscal", actionLabel: "Enviar p/ Faturamento" },
+      { title: "6. Liberação de Saída (Docs prontos)", desc: "NF-e, CT-e e lacres conferidos e disponíveis", actionLabel: "Confirmar Docs Prontos" },
+      { title: "7. Saída / Veículo Liberado", desc: "Entrega da documentação ao motorista e saída da unidade", actionLabel: "Liberar Saída" }
+    ];
+
+    const SHORT_STEP_NAMES = [
+      "Chegada",
+      "Vistoria",
+      "Carga",
+      "Qualidade",
+      "Faturamento",
+      "Docs Saída",
+      "Liberação"
+    ];
+
+    const API_URL = "/api/shipments";
+    const AUTH_SESSION_URL = "/api/auth/session";
+    const AUTH_LOGIN_URL = "/api/auth/login";
+    const AUTH_LOGOUT_URL = "/api/auth/logout";
+    const AUTH_USERS_URL = "/api/auth/users";
+    const USER_GATE_PASS = "D1061266";
+
+    function getStorageLabel() {
+      const host = window.location.hostname;
+      return host === "localhost" || host === "127.0.0.1" ? "dados.json local" : "banco na nuvem";
+    }
+
+    let currentUser = null;
+    let verifiedGatePassword = "";
+    let shipments = [];
+    let lastSavedShipmentsSnapshot = [];
+    let selectedId = null;
+    let currentFilter = "all";
+    let lastActionBackup = null;
+    let toastTimer = null;
+
+    function isAdmin() {
+      return String(currentUser?.role || "").trim().toUpperCase() === "ADM";
+    }
+
+    function canEditShipment(s) {
+      if (!s || !currentUser) return false;
+      const role = String(currentUser.role || "").trim().toUpperCase();
+      if (role === "ADM") return true;
+      if (role === "VISITANTE") return false;
+      return Number(s.currentStep) < 7;
+    }
+
+    function normalizeShipment(s) {
+      const times = Array.isArray(s.times) ? [...s.times] : Array(7).fill(null);
+      while (times.length < 7) times.push(null);
+
+      const timestamps = Array.isArray(s.timestamps) ? [...s.timestamps] : Array(7).fill(null);
+      while (timestamps.length < 7) timestamps.push(null);
+
+      const stepNotes = Array.isArray(s.stepNotes) ? [...s.stepNotes] : Array(7).fill("");
+      while (stepNotes.length < 7) stepNotes.push("");
+
+      const subInfo = Array.isArray(s.subInfo) ? [...s.subInfo] : STEP_DEFINITIONS.map(d => d.desc);
+      while (subInfo.length < 7) subInfo.push("");
+      const activityLog = Array.isArray(s.activityLog) ? [...s.activityLog] : [];
+
+      return {
+        ...s,
+        ordemPedido: s.ordemPedido || s.carreta || "",
+        carreta: s.ordemPedido || s.carreta || "",
+        times,
+        timestamps,
+        stepNotes,
+        subInfo,
+        activityLog,
+        loadingStartTime: s.loadingStartTime || "",
+        loadingEndTime: s.loadingEndTime || "",
+        awaitingLaudos: Boolean(s.awaitingLaudos),
+        rejected: Boolean(s.rejected)
+      };
+    }
+
+    function getOrderNumber(s) {
+      return (s && (s.ordemPedido || s.carreta)) || "-";
+    }
+
+    function getCurrentDateTimeStr() {
+      const now = new Date();
+      const dateStr = now.toLocaleDateString("pt-BR");
+      const timeStr = now.toTimeString().slice(0, 5);
+      return `${dateStr} ${timeStr}`;
+    }
+
+    function getCurrentTimeStr() {
+      return new Date().toTimeString().slice(0, 5);
+    }
+
+    function getCurrentDateStr() {
+      return new Date().toLocaleDateString("pt-BR");
+    }
+
+    function parseLocalDateTime(value) {
+      const match = String(value || "").match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})/);
+      if (!match) return null;
+      const date = new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]), Number(match[4]), Number(match[5]));
+      return Number.isNaN(date.getTime()) ? null : date;
+    }
+
+    function getDelayInfo(s) {
+      if (!s || Number(s.currentStep) >= 7 || s.rejected) return null;
+      const thresholds = { 1: 45, 2: 120, 3: 60, 4: 90, 5: 60, 6: 45 };
+      const threshold = thresholds[Number(s.currentStep)] || 60;
+      const stageStart = s.timestamps?.[Math.max(0, Number(s.currentStep) - 1)] || s.lastUpdate || s.dataRegistro;
+      const startedAt = parseLocalDateTime(stageStart);
+      if (!startedAt) return null;
+      const elapsed = Math.floor((Date.now() - startedAt.getTime()) / 60000);
+      if (elapsed < threshold) return null;
+      const hours = Math.floor(elapsed / 60);
+      const minutes = elapsed % 60;
+      const elapsedLabel = hours ? `${hours}h ${String(minutes).padStart(2, "0")}min` : `${minutes}min`;
+      return { elapsed, elapsedLabel, threshold, stage: SHORT_STEP_NAMES[Math.min(6, Math.max(1, Number(s.currentStep)))] || "Etapa atual" };
+    }
+
+    function normalizeSearchText(value) {
+      return String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    }
+
+    function shipmentSearchText(s) {
+      return normalizeSearchText([
+        s.id, s.cavalo, s.ordemPedido, s.carreta, s.tipo, s.produto, s.detalheCarga,
+        s.destino, s.motorista, s.transportadora, s.operador, getShortStatusLabel(s).text
+      ].join(" "));
+    }
+
+    function getActivityDescription(previous, current) {
+      if (!previous) return "Registro criado";
+      if (Number(previous.currentStep) >= 7 && Number(current.currentStep) < 7) return "Carregamento reaberto para edição";
+      if (Number(previous.currentStep) !== Number(current.currentStep)) {
+        const completedStep = Math.max(0, Number(current.currentStep) - 1);
+        return `Etapa atualizada: ${SHORT_STEP_NAMES[completedStep] || "checklist"}`;
+      }
+      if (Boolean(previous.rejected) !== Boolean(current.rejected)) return current.rejected ? "Inspeção reprovada" : "Inspeção reaberta";
+      if (Boolean(previous.awaitingLaudos) !== Boolean(current.awaitingLaudos)) return current.awaitingLaudos ? "Marcado aguardando laudos" : "Laudos atualizados";
+      const labels = {
+        cavalo: "placa", ordemPedido: "pedido", motorista: "motorista", transportadora: "transportadora",
+        destino: "cliente/destino", detalheCarga: "quantidade/volume", obs: "observações", times: "horários",
+        timestamps: "horários", stepNotes: "observações da etapa", loadingStartTime: "início do carregamento",
+        loadingEndTime: "fim do carregamento", dataLiberacao: "liberação"
+      };
+      const changed = Object.keys(labels).filter(key => JSON.stringify(previous[key]) !== JSON.stringify(current[key]));
+      return changed.length ? `Atualizado: ${changed.map(key => labels[key]).join(", ")}` : "Dados do carregamento atualizados";
+    }
+
+    function isLaudosYellowActive(s) {
+      return Boolean(s && s.awaitingLaudos && Number(s.currentStep) === 3 && !s.rejected);
+    }
+
+    function applyUserToUI(user) {
+      currentUser = user;
+      const avatar = document.getElementById("userAvatar");
+      const nameEl = document.getElementById("userNameLabel");
+      const roleEl = document.getElementById("userRoleLabel");
+      const opInput = document.getElementById("fOperador");
+
+      if (user) {
+        if (avatar) avatar.textContent = user.initials || "OP";
+        if (nameEl) nameEl.textContent = user.name || "Operador Expedição";
+        if (roleEl) roleEl.textContent = user.role || "OPERACIONAL";
+        if (opInput) opInput.value = user.name || "Operador Expedição";
+      }
+    }
+
+    function showLoginScreen(message = "", successMessage = "") {
+      document.body.classList.add("locked");
+      const overlay = document.getElementById("loginOverlay");
+      const errorEl = document.getElementById("loginError");
+      const successEl = document.getElementById("loginSuccess");
+      if (overlay) overlay.classList.add("active");
+
+      if (errorEl) {
+        if (message) {
+          errorEl.textContent = message;
+          errorEl.classList.add("show");
+        } else {
+          errorEl.textContent = "";
+          errorEl.classList.remove("show");
+        }
+      }
+
+      if (successEl) {
+        if (successMessage) {
+          successEl.textContent = successMessage;
+          successEl.classList.add("show");
+        } else {
+          successEl.textContent = "";
+          successEl.classList.remove("show");
+        }
+      }
+
+      updateSyncBadge("🔒 Login necessário", true);
+      setTimeout(() => {
+        document.getElementById("loginUsername")?.focus();
+      }, 50);
+    }
+
+    function hideLoginScreen() {
+      document.body.classList.remove("locked");
+      const overlay = document.getElementById("loginOverlay");
+      const errorEl = document.getElementById("loginError");
+      const successEl = document.getElementById("loginSuccess");
+      if (overlay) overlay.classList.remove("active");
+      if (errorEl) {
+        errorEl.textContent = "";
+        errorEl.classList.remove("show");
+      }
+      if (successEl) {
+        successEl.textContent = "";
+        successEl.classList.remove("show");
+      }
+    }
+
+    function openCreateUserModal() {
+      verifiedGatePassword = "";
+      document.getElementById("createUserError").textContent = "";
+      document.getElementById("createUserError").classList.remove("show");
+      document.getElementById("gateForm").reset();
+      document.getElementById("newUserForm").reset();
+      document.getElementById("gateForm").style.display = "flex";
+      document.getElementById("newUserForm").style.display = "none";
+      document.getElementById("createUserModal").classList.add("active");
+      setTimeout(() => {
+        document.getElementById("gatePasswordInput")?.focus();
+      }, 50);
+    }
+
+    function closeCreateUserModal() {
+      verifiedGatePassword = "";
+      document.getElementById("createUserModal").classList.remove("active");
+      document.getElementById("gateForm").reset();
+      document.getElementById("newUserForm").reset();
+    }
+
+    function handleUnlockCreateUser(e) {
+      e.preventDefault();
+      const enteredGate = document.getElementById("gatePasswordInput").value;
+      const errEl = document.getElementById("createUserError");
+
+      if (enteredGate !== USER_GATE_PASS) {
+        errEl.textContent = "Senha para criar usuário incorreta.";
+        errEl.classList.add("show");
+        document.getElementById("gatePasswordInput").focus();
+        return;
+      }
+
+      verifiedGatePassword = enteredGate;
+      errEl.textContent = "";
+      errEl.classList.remove("show");
+      document.getElementById("gateForm").style.display = "none";
+      document.getElementById("newUserForm").style.display = "flex";
+      setTimeout(() => {
+        document.getElementById("newUserName")?.focus();
+      }, 50);
+    }
+
+    async function handleCreateUserSubmit(e) {
+      e.preventDefault();
+      const errEl = document.getElementById("createUserError");
+      const btn = document.getElementById("saveNewUserBtn");
+
+      const name = document.getElementById("newUserName").value.trim();
+      const username = document.getElementById("newUserUsername").value.trim().toLowerCase();
+      const role = document.getElementById("newUserRole").value.trim().toUpperCase();
+      const password = document.getElementById("newUserPassword").value;
+
+      if (!verifiedGatePassword) {
+        errEl.textContent = "Informe primeiro a senha de liberação.";
+        errEl.classList.add("show");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Salvando...";
+      errEl.classList.remove("show");
+
+      try {
+        const res = await fetch(AUTH_USERS_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            gate_password: verifiedGatePassword,
+            name,
+            username,
+            role,
+            password
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || "Não foi possível criar o usuário.");
+        }
+
+        closeCreateUserModal();
+        document.getElementById("loginUsername").value = data.user.username;
+        document.getElementById("loginPassword").value = "";
+        showLoginScreen("", `Usuário "${data.user.username}" (${data.user.role}) criado com sucesso! Faça login para entrar.`);
+        document.getElementById("loginPassword")?.focus();
+      } catch (err) {
+        errEl.textContent = err.message || "Erro ao criar usuário.";
+        errEl.classList.add("show");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Salvar Usuário";
+      }
+    }
+
+    function togglePasswordVisibility() {
+      const input = document.getElementById("loginPassword");
+      const btn = document.getElementById("togglePassBtn");
+      if (!input) return;
+      const isPass = input.type === "password";
+      input.type = isPass ? "text" : "password";
+      if (btn) btn.textContent = isPass ? "🙈" : "👁️";
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const username = document.getElementById("loginUsername").value.trim();
+      const password = document.getElementById("loginPassword").value;
+      const submitBtn = document.getElementById("loginSubmitBtn");
+      const errorEl = document.getElementById("loginError");
+      const successEl = document.getElementById("loginSuccess");
+
+      if (!username || !password) return;
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Entrando...";
+      errorEl.classList.remove("show");
+      successEl.classList.remove("show");
+
+      try {
+        const res = await fetch(AUTH_LOGIN_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || "Não foi possível entrar.");
+        }
+
+        document.getElementById("loginPassword").value = "";
+        applyUserToUI(data.user);
+        hideLoginScreen();
+        await loadShipmentsFromServer();
+      } catch (err) {
+        errorEl.textContent = err.message || "Usuário ou senha inválidos.";
+        errorEl.classList.add("show");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Entrar no Sistema";
+      }
+    }
+
+    async function handleLogout() {
+      try {
+        await fetch(AUTH_LOGOUT_URL, { method: "POST" });
+      } catch (_) {}
+      shipments = [];
+      selectedId = null;
+      currentUser = null;
+      renderAllViews();
+      showLoginScreen();
+    }
+
+    async function initAuthAndApp() {
+      try {
+        const res = await fetch(AUTH_SESSION_URL, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (data.authenticated && data.user) {
+          applyUserToUI(data.user);
+          hideLoginScreen();
+          await loadShipmentsFromServer();
+          return;
+        }
+        showLoginScreen();
+      } catch (err) {
+        updateSyncBadge("⚠️ Sem conexão com server.py", true);
+        showLoginScreen("Não foi possível verificar a sessão com o servidor.");
+      }
+    }
+
+    function updateSyncBadge(text, isError = false) {
+      const badge = document.getElementById("syncBadge");
+      if (!badge) return;
+      badge.textContent = text;
+      badge.classList.toggle("error", isError);
+    }
+
+    function renderAllViews() {
+      renderHome();
+      renderList();
+      renderDetail();
+      renderHistory();
+      renderReport();
+    }
+
+    async function loadShipmentsFromServer() {
+      try {
+        const res = await fetch(API_URL, { cache: "no-store" });
+        if (res.status === 401) {
+          showLoginScreen("Sua sessão expirou. Faça login novamente.");
+          return;
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        shipments = Array.isArray(data.shipments) ? data.shipments.map(normalizeShipment) : [];
+        lastSavedShipmentsSnapshot = JSON.parse(JSON.stringify(shipments));
+        if (shipments.length > 0 && !selectedId) {
+          selectedId = shipments[0].id;
+        }
+        updateSyncBadge(
+          data.updated_at
+            ? `💾 Salvo no ${getStorageLabel()} (${data.updated_at.slice(11, 16)})`
+            : `💾 Conectado ao ${getStorageLabel()}`
+        );
+      } catch (err) {
+        updateSyncBadge("⚠️ Sem conexão com o servidor", true);
+      }
+      renderAllViews();
+    }
+
+    async function saveShipmentsToServer() {
+      try {
+        const previousById = new Map(lastSavedShipmentsSnapshot.map(item => [String(item.id), item]));
+        shipments.forEach(shipment => {
+          const previous = previousById.get(String(shipment.id));
+          const before = previous ? { ...previous, activityLog: undefined } : null;
+          const after = { ...shipment, activityLog: undefined };
+          if (before && JSON.stringify(before) === JSON.stringify(after)) return;
+          const log = Array.isArray(shipment.activityLog) ? shipment.activityLog : [];
+          log.push({
+            at: getCurrentDateTimeStr(),
+            user: currentUser?.name || shipment.operador || "Usuário",
+            action: getActivityDescription(previous, shipment)
+          });
+          shipment.activityLog = log.slice(-60);
+        });
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ shipments })
+        });
+        if (res.status === 401) {
+          showLoginScreen("Sua sessão expirou. Faça login novamente para salvar.");
+          return;
+        }
+        if (res.status === 409) {
+          const conflict = await res.json();
+          updateSyncBadge("⚠️ Conflito: dados precisam ser recarregados", true);
+          showToast(conflict.error || "Este carregamento mudou em outra sessão. Recarregue os dados antes de salvar.", false);
+          return;
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (data.versions) {
+          shipments.forEach(shipment => {
+            shipment._server_updated_at = data.versions[String(shipment.id)] || shipment._server_updated_at || null;
+          });
+        }
+        lastSavedShipmentsSnapshot = JSON.parse(JSON.stringify(shipments));
+        const hhmm = data.saved?.updated_at ? data.saved.updated_at.slice(11, 16) : getCurrentTimeStr();
+        updateSyncBadge(`💾 Salvo no ${getStorageLabel()} (${hhmm})`);
+      } catch (err) {
+        updateSyncBadge("⚠️ Erro ao salvar no servidor", true);
+      }
+    }
+
+    function updateLiveClock() {
+      const now = new Date();
+      const time = now.toTimeString().slice(0, 5);
+      const date = now.toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
+      const el = document.getElementById("liveClock");
+      if (el) el.textContent = `${time} • ${date}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str);
+    }
+
+    function computeYardTime(s) {
+      const startTime = Array.isArray(s.times) ? s.times[0] : null;
+      if (!startTime || !/^\d{2}:\d{2}$/.test(startTime)) {
+        return s.tempoPatio || "00h 00min";
+      }
+      const [sh, sm] = startTime.split(":").map(Number);
+      const now = new Date();
+      let diffMinutes = (now.getHours() * 60 + now.getMinutes()) - (sh * 60 + sm);
+      if (diffMinutes < 0) diffMinutes += 24 * 60;
+      const hours = String(Math.floor(diffMinutes / 60)).padStart(2, "0");
+      const mins = String(diffMinutes % 60).padStart(2, "0");
+      return `${hours}h ${mins}min`;
+    }
+
+    function getBaseProductFromType(tipo) {
+      return String(tipo || "").toUpperCase().includes("SEBO") ? "SEBO" : "FARINHA";
+    }
+
+    function switchView(viewName) {
+      document.querySelectorAll(".view-section").forEach(v => v.classList.remove("active"));
+      document.querySelectorAll(".nav-link").forEach(l => l.classList.remove("active"));
+
+      if (viewName === "home") {
+        document.getElementById("view-home").classList.add("active");
+        document.getElementById("nav-home").classList.add("active");
+        renderHome();
+      } else if (viewName === "list") {
+        document.getElementById("view-list").classList.add("active");
+        document.getElementById("nav-list").classList.add("active");
+        renderList();
+        renderDetail();
+      } else if (viewName === "history") {
+        document.getElementById("view-history").classList.add("active");
+        document.getElementById("nav-history").classList.add("active");
+        renderHistory();
+      } else if (viewName === "report") {
+        document.getElementById("view-report").classList.add("active");
+        document.getElementById("nav-report").classList.add("active");
+        renderReport();
+      }
+    }
+
+    function handleGlobalSearch() {
+      const val = document.getElementById("globalSearch").value;
+      if (val.trim().length > 0 && document.getElementById("view-home").classList.contains("active")) {
+        switchView("list");
+      } else {
+        renderList();
+      }
+    }
+
+    /* ==================== PAINEL INICIAL LOGIC ==================== */
+    function updateFormProductFromType() {
+      const tipo = document.getElementById("fTipo").value;
+      const baseProd = getBaseProductFromType(tipo);
+      const prodInput = document.getElementById("fProduto");
+      const detalheLabel = document.getElementById("fDetalheLabel");
+      const detalheInput = document.getElementById("fDetalhe");
+
+      prodInput.value = baseProd;
+
+      if (baseProd === "SEBO") {
+        detalheLabel.textContent = "VOLUME PREVISTO *";
+        detalheInput.placeholder = "Ex: 32.000 kg (Tanque 02)";
+      } else {
+        detalheLabel.textContent = "QUANTIDADE BIG BAG *";
+        detalheInput.placeholder = "Ex: 24 Big Bags";
+      }
+    }
+
+    function autofillVehicleFromHistory() {
+      const plateInput = document.getElementById("fCavalo");
+      const hintEl = document.getElementById("autofillHint");
+      const rawPlate = plateInput.value.trim().toUpperCase();
+
+      if (!rawPlate || rawPlate.length < 3) {
+        if (hintEl) hintEl.textContent = "";
+        return;
+      }
+
+      const match = shipments.find(s =>
+        String(s.cavalo || "").trim().toUpperCase() === rawPlate ||
+        String(s.id || "").trim() === rawPlate
+      );
+
+      if (match) {
+        const motInput = document.getElementById("fMotorista");
+        const transpInput = document.getElementById("fTransportadora");
+        if (match.motorista) motInput.value = match.motorista;
+        if (match.transportadora && match.transportadora !== "Não informada") {
+          transpInput.value = match.transportadora;
+        }
+        if (hintEl) {
+          hintEl.textContent = `✓ Histórico encontrado (#${match.id}): motorista e transportadora preenchidos.`;
+        }
+      } else if (hintEl) {
+        hintEl.textContent = "";
+      }
+    }
+
+    function resetVehicleForm() {
+      document.getElementById("vehicleForm").reset();
+      const hintEl = document.getElementById("autofillHint");
+      if (hintEl) hintEl.textContent = "";
+      if (currentUser?.name) {
+        document.getElementById("fOperador").value = currentUser.name;
+      }
+      updateFormProductFromType();
+    }
+
+    async function handleCreateShipment(e) {
+      e.preventDefault();
+
+      const cavalo = document.getElementById("fCavalo").value.trim().toUpperCase();
+      const ordemPedido = document.getElementById("fOrdemPedido").value.trim();
+      const tipo = document.getElementById("fTipo").value;
+      const produto = getBaseProductFromType(tipo);
+      const detalheCarga = document.getElementById("fDetalhe").value.trim();
+      const motorista = document.getElementById("fMotorista").value.trim();
+      const transportadora = document.getElementById("fTransportadora").value.trim() || "Não informada";
+      const destino = document.getElementById("fDestino").value.trim();
+      const operador = document.getElementById("fOperador").value.trim() || currentUser?.name || "Operador Expedição";
+      const obs = document.getElementById("fObs").value.trim() || "Chegada registrada no Painel Inicial.";
+
+      const maxNum = shipments.reduce((max, s) => Math.max(max, parseInt(s.id, 10) || 4200), 4200);
+      const newId = String(maxNum + 1);
+      const nowTime = getCurrentTimeStr();
+      const nowDateTime = getCurrentDateTimeStr();
+      const today = getCurrentDateStr();
+
+      const newShipment = normalizeShipment({
+        id: newId,
+        dataRegistro: today,
+        dataLiberacao: null,
+        cavalo,
+        ordemPedido,
+        carreta: ordemPedido,
+        tipo,
+        produto,
+        detalheCarga,
+        motorista,
+        transportadora,
+        destino,
+        operador,
+        tempoPatio: "00h 01min",
+        currentStep: 1,
+        times: [nowTime, null, null, null, null, null, null],
+        timestamps: [nowDateTime, null, null, null, null, null, null],
+        stepNotes: [obs, "", "", "", "", "", ""],
+        loadingStartTime: "",
+        loadingEndTime: "",
+        awaitingLaudos: false,
+        subInfo: [
+          `Chegada registrada na portaria em ${nowDateTime}`,
+          produto === "SEBO" ? "Verificar limpeza interna e temperatura do tanque" : "Vistoria de limpeza, odor e lonas do baú",
+          "Aguardando liberação da vistoria",
+          "Aguardando conclusão do carregamento",
+          "Aguardando Certificado de Qualidade (CQ)",
+          "Aguardando emissão de NF-e",
+          "Aguardando liberação final"
+        ],
+        obs,
+        rejected: false,
+        rejectedReason: null,
+        rejectedAt: null,
+        lastUpdate: `${nowDateTime} por ${operador}`
+      });
+
+      shipments.unshift(newShipment);
+      selectedId = newId;
+      resetVehicleForm();
+      switchView("list");
+      showToast(`Veículo ${cavalo} (#${newId}) registrado em ${nowDateTime}! Etapa 1 concluída.`, false);
+      await saveShipmentsToServer();
+    }
+
+    function renderHome() {
+      const total = shipments.length;
+      const noPatio = shipments.filter(s => s.currentStep < 3).length;
+      const aguardDocs = shipments.filter(s => s.currentStep >= 3 && s.currentStep < 7).length;
+      const liberados = shipments.filter(s => s.currentStep >= 7).length;
+
+      document.getElementById("kpiGrid").innerHTML = `
+        <div class="kpi-card">
+          <span class="kpi-label">Total no Dia</span>
+          <span class="kpi-value">${total}</span>
+          <span class="kpi-sub">Veículos registrados</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">No Pátio</span>
+          <span class="kpi-value" style="color:#d97706;">${noPatio}</span>
+          <span class="kpi-sub">Vistoria ou carregamento</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Aguard. CQ / Faturamento</span>
+          <span class="kpi-value" style="color:#1e40af;">${aguardDocs}</span>
+          <span class="kpi-sub">Em trâmite documental</span>
+        </div>
+        <div class="kpi-card" style="cursor:pointer;" onclick="switchView('history')">
+          <span class="kpi-label">Liberados (Estoque)</span>
+          <span class="kpi-value" style="color:#059669;">${liberados}</span>
+          <span class="kpi-sub">Finalizados no histórico →</span>
+        </div>
+      `;
+
+      const container = document.getElementById("homeTableContainer");
+      const activeShipments = shipments.filter(s => s.currentStep < 7);
+
+      if (activeShipments.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <strong>Nenhum veículo em operação no momento</strong>
+            <p>Preencha o formulário ao lado para registrar a chegada de um caminhão ou acesse <strong>Histórico / Estoque</strong> para ver os finalizados.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const delayedShipments = activeShipments.filter(s => getDelayInfo(s));
+
+      let rowsHtml = "";
+      activeShipments.forEach(s => {
+        const st = getShortStatusLabel(s);
+        const delayInfo = getDelayInfo(s);
+        const ordemLabel = getOrderNumber(s);
+        const rowClass = s.rejected ? "row-rejected" : "";
+        rowsHtml += `
+          <tr class="${rowClass}" style="${isLaudosYellowActive(s) && !s.rejected ? "background:#fef9c3;" : ""}" onclick="selectedId='${escapeAttr(s.id)}'; switchView('list');">
+            <td>
+              <strong>${escapeHtml(s.cavalo)}</strong><br/>
+              <span style="font-size:11px; color:#64748b;">#${escapeHtml(s.id)} • Ordem: ${escapeHtml(ordemLabel)}</span>
+            </td>
+            <td>
+              <span class="badge ${s.produto === "FARINHA" ? "badge-farinha" : "badge-sebo"}">${escapeHtml(s.tipo)}</span>
+            </td>
+            <td style="font-size:12px;">${escapeHtml(s.destino)}</td>
+            <td>
+              <span style="font-size:12px; font-weight:700; color:${st.color};">${escapeHtml(st.text)}</span><br/>
+              <span style="font-size:11px; color:#64748b;">Etapa ${Math.min(s.currentStep, 7)}/7</span>
+              ${delayInfo ? `<br/><span class="delay-chip">⏱ Atenção: ${escapeHtml(delayInfo.elapsedLabel)}</span>` : ""}
+            </td>
+          </tr>
+        `;
+      });
+
+      container.innerHTML = `
+        ${delayedShipments.length ? `<div class="delay-chip" style="margin:0 0 10px;">⚠️ ${delayedShipments.length} carregamento(s) aguardando há mais tempo que o esperado</div>` : ""}
+        <table class="mini-table">
+          <thead>
+            <tr>
+              <th>Placa / Ordem</th>
+              <th>Tipo do Produto</th>
+              <th>Cliente</th>
+              <th>Etapa Atual</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      `;
+    }
+
+    /* ==================== LISTA E CHECKLIST LOGIC ==================== */
+    function updateTabCounts() {
+      const allCount = shipments.length;
+      const patioCount = shipments.filter(s => s.currentStep < 3).length;
+      const docsCount = shipments.filter(s => s.currentStep >= 3 && s.currentStep < 7).length;
+      const libCount = shipments.filter(s => s.currentStep >= 7).length;
+      const delayedCount = shipments.filter(s => getDelayInfo(s)).length;
+
+      document.querySelector('[data-filter="all"]').textContent = `Todos (${allCount})`;
+      document.querySelector('[data-filter="patio"]').textContent = `No Pátio (${patioCount})`;
+      document.querySelector('[data-filter="docs"]').textContent = `Aguard. Docs/NF (${docsCount})`;
+      document.querySelector('[data-filter="delayed"]').textContent = `Atenção (${delayedCount})`;
+      document.querySelector('[data-filter="liberados"]').textContent = `Liberados (${libCount})`;
+    }
+
+    function setFilter(filter) {
+      currentFilter = filter;
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.filter === filter);
+      });
+      renderList();
+    }
+
+    function getShortStatusLabel(s) {
+      if (s.rejected) return { text: "REPROVADO (Vistoria)", color: "#dc2626" };
+      if (isLaudosYellowActive(s)) return { text: "AGUARDANDO LAUDOS", color: "#a16207" };
+      if (s.currentStep >= 7) return { text: "Liberado", color: "#059669" };
+      if (s.currentStep === 0) return { text: "Aguard. Chegada", color: "#64748b" };
+      if (s.currentStep === 1) return { text: "Avaliação / Inspeção", color: "#059669" };
+      if (s.currentStep === 2) return { text: `Em Carregamento (${computeYardTime(s)})`, color: "#d97706" };
+      if (s.currentStep === 3) return { text: "Aguard. Qualidade (CQ)", color: "#d97706" };
+      if (s.currentStep === 4) return { text: "Faturamento (NF-e)", color: "#059669" };
+      if (s.currentStep === 5) return { text: "Aguardando Docs", color: "#d97706" };
+      return { text: "Aguardando Saída", color: "#059669" };
+    }
+
+    function renderList() {
+      updateTabCounts();
+      const query = normalizeSearchText(document.getElementById("globalSearch").value || document.getElementById("sideSearch").value);
+      const listEl = document.getElementById("shipmentList");
+      listEl.innerHTML = "";
+
+      const filtered = shipments.filter(s => {
+        if (currentFilter === "patio" && s.currentStep >= 3) return false;
+        if (currentFilter === "docs" && (s.currentStep < 3 || s.currentStep >= 7)) return false;
+        if (currentFilter === "liberados" && s.currentStep < 7) return false;
+        if (currentFilter === "delayed" && !getDelayInfo(s)) return false;
+
+        return !query || shipmentSearchText(s).includes(query);
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="empty-state">
+            <strong>Nenhum carregamento na lista</strong>
+            <p>Clique em <strong>+ Novo</strong> para cadastrar um veículo no Painel Inicial.</p>
+          </div>
+        `;
+        return;
+      }
+
+      filtered.forEach(s => {
+        const isYellow = isLaudosYellowActive(s);
+        const card = document.createElement("div");
+        card.className = `ship-card ${s.id === selectedId ? "selected" : ""} ${s.rejected ? "rejected" : ""} ${isYellow ? "laudos-yellow" : ""}`;
+        card.onclick = () => {
+          selectedId = s.id;
+          renderList();
+          renderDetail();
+        };
+
+        let segsHtml = "";
+        for (let i = 0; i < 7; i++) {
+          let cls = "seg";
+          if (i < s.currentStep) cls += " done";
+          else if (i === s.currentStep) cls += " active";
+          segsHtml += `<div class="${cls}"></div>`;
+        }
+
+        const st = getShortStatusLabel(s);
+        const completedCount = Math.min(s.currentStep, 7);
+        const ordemLabel = getOrderNumber(s);
+        const volLabel = s.produto === "SEBO" ? "Vol. Previsto" : "Qtd. Big Bag";
+        const delayInfo = getDelayInfo(s);
+
+        card.innerHTML = `
+          <div class="card-top">
+            <span class="card-id" style="${s.rejected ? "color:#991b1b;" : ""}">Carregamento #${escapeHtml(s.id)} ${s.rejected ? "• REPROVADO" : (isYellow ? "• AGUARDANDO LAUDOS" : "")}</span>
+            <span class="badge ${s.produto === "FARINHA" ? "badge-farinha" : "badge-sebo"}">${escapeHtml(s.tipo)}</span>
+          </div>
+          <div class="card-plate" style="${s.rejected ? "color:#991b1b;" : ""}">${escapeHtml(s.cavalo)} / ${escapeHtml(ordemLabel)}</div>
+          <div class="card-client" style="${s.rejected ? "color:#b91c1c;" : ""}">${escapeHtml(s.destino)} • ${volLabel}: ${escapeHtml(s.detalheCarga)}</div>
+          ${delayInfo ? `<span class="delay-chip">⏱ Atenção: ${escapeHtml(delayInfo.stage)} há ${escapeHtml(delayInfo.elapsedLabel)}</span>` : ""}
+          <div class="card-bottom">
+            <div style="display:flex; align-items:center; gap:6px; flex:1;">
+              <div class="progress-segments">${segsHtml}</div>
+              <span class="card-step-count">${completedCount}/7</span>
+            </div>
+            <span class="card-status-text" style="color:${st.color}">${escapeHtml(st.text)}</span>
+          </div>
+        `;
+        listEl.appendChild(card);
+      });
+    }
+
+    function renderDetail() {
+      const panel = document.getElementById("detailPanel");
+      const rawS = shipments.find(item => item.id === selectedId) || shipments[0];
+
+      if (!rawS) {
+        panel.classList.remove("laudos-yellow");
+        panel.style.background = "#ffffff";
+        panel.innerHTML = `
+          <div class="empty-state" style="margin:auto;">
+            <strong>Nenhum carregamento selecionado</strong>
+            <p>Cadastre um veículo no <strong>Painel Inicial</strong> para visualizar os detalhes e o checklist de 7 etapas.</p>
+            <button class="btn-primary" style="margin-top:8px;" onclick="switchView('home')">+ Ir para Painel Inicial</button>
+          </div>
+        `;
+        return;
+      }
+
+      const s = normalizeShipment(rawS);
+      const isFinished = s.currentStep >= 7;
+      const isRejected = Boolean(s.rejected);
+      const isYellow = isLaudosYellowActive(s);
+      const editable = canEditShipment(s);
+      const adminUser = isAdmin();
+      const ordemLabel = getOrderNumber(s);
+      const volLabel = s.produto === "SEBO" ? "Volume Previsto" : "Quantidade Big Bag";
+      const disAttr = editable ? "" : "disabled";
+      const activityItems = (s.activityLog || []).slice(-8).reverse();
+      const activityHtml = activityItems.length
+        ? activityItems.map(item => `<li><span><strong>${escapeHtml(item.action || "Atualização")}</strong> — ${escapeHtml(item.user || "Usuário")}</span><time>${escapeHtml(item.at || "")}</time></li>`).join("")
+        : `<li><span>O histórico de alterações começará a ser registrado a partir das próximas mudanças.</span></li>`;
+
+      panel.classList.toggle("laudos-yellow", isYellow && !isRejected);
+      panel.style.background = isRejected ? "#fef2f2" : (isYellow ? "#fefce8" : "#ffffff");
+
+      let lockedBannerHtml = "";
+      if (isFinished && !adminUser) {
+        lockedBannerHtml = `
+          <div class="locked-banner">
+            <span>🔒 Carregamento finalizado: apenas usuários com função <strong>ADM</strong> têm autorização para editar.</span>
+          </div>
+        `;
+      } else if (isFinished && adminUser) {
+        lockedBannerHtml = `
+          <div class="locked-banner" style="background:#eff6ff; border-color:#93c5fd; color:#1e40af;">
+            <span>🛡️ Modo <strong>ADM</strong> ativo: você tem autorização para editar observações, campos e reabrir carregamentos finalizados.</span>
+            <button type="button" class="btn-adm-reopen" onclick="reopenFinishedShipment('${escapeAttr(s.id)}')">↩️ Reabrir p/ Edição (ADM)</button>
+          </div>
+        `;
+      } else if (!editable) {
+        lockedBannerHtml = `
+          <div class="locked-banner">
+            <span>👁️ Modo somente leitura para a função <strong>${escapeHtml(currentUser?.role || "VISITANTE")}</strong>.</span>
+          </div>
+        `;
+      }
+
+      let stepsHtml = "";
+      STEP_DEFINITIONS.forEach((def, idx) => {
+        let stateClass = "pending";
+        let iconContent = idx + 1;
+        let rightContent = "";
+        const dateTimeLabel = s.timestamps[idx] || (s.times[idx] ? `${s.dataRegistro || getCurrentDateStr()} ${s.times[idx]}` : "");
+
+        if (idx < s.currentStep) {
+          stateClass = "completed";
+          iconContent = "✓";
+          rightContent = `<span class="step-time">${dateTimeLabel ? escapeHtml(dateTimeLabel) + " - Concluído" : "Concluído"}</span>`;
+        } else if (idx === s.currentStep && !s.rejected) {
+          stateClass = (idx === 3 && s.awaitingLaudos) ? "current laudos-active" : "current";
+          iconContent = "●";
+          const isLast = idx === 6;
+          const reproveBtn = idx === 1
+            ? `<button class="btn-reprove" ${disAttr} onclick="reproveInspection('${escapeAttr(s.id)}')">[ Reprovar ]</button>`
+            : "";
+          rightContent = `
+            <div class="step-right">
+              ${reproveBtn}
+              <button class="btn-action ${isLast ? "final" : ""}" ${disAttr} onclick="advanceStep('${escapeAttr(s.id)}')">
+                [ ${escapeHtml(def.actionLabel)} ]
+              </button>
+            </div>
+          `;
+        } else if (idx === 1 && s.rejected) {
+          stateClass = "rejected-step";
+          iconContent = "✕";
+          rightContent = `
+            <div class="step-right">
+              <span style="font-size:12px; font-weight:700; color:#dc2626;">Reprovado ${s.rejectedAt ? "às " + escapeHtml(s.rejectedAt) : ""}</span>
+              <button class="btn-reopen" ${disAttr} onclick="reopenInspection('${escapeAttr(s.id)}')">Reabrir Inspeção</button>
+            </div>
+          `;
+        }
+
+        let extraControlsHtml = "";
+        if (idx === 2) {
+          extraControlsHtml = `
+            <div class="step-extra-box">
+              <div class="step-time-fields">
+                <label>
+                  Hora Início:
+                  <input type="time" ${disAttr} value="${escapeAttr(s.loadingStartTime)}" onchange="updateLoadingTimes('${escapeAttr(s.id)}', 'start', this.value)" />
+                </label>
+                <label>
+                  Hora Término:
+                  <input type="time" ${disAttr} value="${escapeAttr(s.loadingEndTime)}" onchange="updateLoadingTimes('${escapeAttr(s.id)}', 'end', this.value)" />
+                </label>
+              </div>
+              <button type="button" class="btn-outline" ${disAttr} onclick="fillLoadingNow('${escapeAttr(s.id)}')">⏱ Marcar Hora Atual</button>
+            </div>
+          `;
+        } else if (idx === 3) {
+          extraControlsHtml = `
+            <div class="step-extra-box">
+              <label class="laudos-toggle-label">
+                <input
+                  type="checkbox"
+                  ${disAttr}
+                  ${s.awaitingLaudos ? "checked" : ""}
+                  onchange="toggleAwaitingLaudos('${escapeAttr(s.id)}', this.checked)"
+                />
+                AGUARDANDO LAUDOS (Deixa carga em amarelo até clicar em Marcar CQ Pronto)
+              </label>
+              ${s.awaitingLaudos ? `<span style="font-size:11px; font-weight:700; color:#854d0e;">⚠️ Carga destacada em amarelo</span>` : ""}
+            </div>
+          `;
+        }
+
+        stepsHtml += `
+          <div class="step-item ${stateClass}">
+            <div class="step-row-main">
+              <div class="step-left">
+                <div class="step-circle">${iconContent}</div>
+                <div class="step-content">
+                  <h3>${escapeHtml(def.title)}</h3>
+                  <p>${escapeHtml(s.subInfo[idx] || def.desc)}</p>
+                </div>
+              </div>
+              <div>${rightContent}</div>
+            </div>
+            ${extraControlsHtml}
+            <div class="step-obs-row">
+              <span>Obs. Etapa ${idx + 1}:</span>
+              <input
+                type="text"
+                ${disAttr}
+                value="${escapeAttr(s.stepNotes[idx] || "")}"
+                onchange="updateStepNote('${escapeAttr(s.id)}', ${idx}, this.value)"
+                placeholder="Observação da etapa ${idx + 1} (vai para o Relatório de Carregamento)..."
+              />
+            </div>
+          </div>
+        `;
+      });
+
+      panel.innerHTML = `
+        ${lockedBannerHtml}
+        <div class="detail-header">
+          <div class="detail-title-group">
+            <h1>Carregamento #${escapeHtml(s.id)}</h1>
+            <p>Detalhamento do Processo, Data/Hora e Linha do Tempo</p>
+          </div>
+          <div class="detail-actions">
+            <span class="status-pill ${isRejected ? "rejected" : (isYellow ? "laudos" : (isFinished ? "done" : ""))}">
+              ${isRejected ? "✕ REGISTRO REPROVADO" : (isYellow ? "🟨 AGUARDANDO LAUDOS" : (isFinished ? "✓ FINALIZADO (NO HISTÓRICO)" : "⏱ EM ANDAMENTO"))}
+            </span>
+            <span class="yard-time">Tempo no pátio: <strong>${computeYardTime(s)}</strong></span>
+            <button class="btn-outline" onclick="openReportForShipment('${escapeAttr(s.id)}')">📄 Relatório</button>
+            ${isFinished ? `<button class="btn-outline" onclick="switchView('history')">📦 Ver no Histórico</button>` : ""}
+            <button class="btn-outline" onclick="window.print()">🖨️ Imprimir Ficha</button>
+          </div>
+        </div>
+
+        <div class="section-label" style="${isRejected ? "color:#991b1b;" : ""}">Detalhe do Carregamento</div>
+        <div class="vehicle-banner ${isRejected ? "rejected" : ""} ${isYellow && !isRejected ? "laudos-yellow" : ""}">
+          <div class="banner-top">
+            <div class="plates-box">
+              <div class="plate-item">
+                <strong>${escapeHtml(s.cavalo)}</strong>
+                <span>Cavalo</span>
+              </div>
+              <div class="plate-divider">/</div>
+              <div class="plate-item">
+                <strong>${escapeHtml(ordemLabel)}</strong>
+                <span>Ordem / Pedido</span>
+              </div>
+            </div>
+            <div class="product-box">
+              <div class="product-tag ${s.produto === "SEBO" ? "sebo" : ""}">
+                📦 ${escapeHtml(s.produto)} • ${escapeHtml(s.tipo)}
+              </div>
+              <div class="product-meta">${escapeHtml(volLabel)}: <strong>${escapeHtml(s.detalheCarga)}</strong></div>
+            </div>
+          </div>
+
+          <div class="banner-grid">
+            <div class="meta-row"><span>Motorista: </span><strong>${escapeHtml(s.motorista)}</strong></div>
+            <div class="meta-row"><span>Transportadora: </span><strong>${escapeHtml(s.transportadora)}</strong></div>
+            <div class="meta-row"><span>Tipo Produto: </span><strong>${escapeHtml(s.tipo)}</strong></div>
+            <div class="meta-row"><span>Destino: </span><strong>${escapeHtml(s.destino)}</strong></div>
+            <div class="meta-row"><span>Chegada: </span><strong>${escapeHtml(s.timestamps[0] || s.times[0] || "--:--")}</strong></div>
+            <div class="meta-row"><span>Operador: </span><strong>${escapeHtml(s.operador)}</strong></div>
+          </div>
+        </div>
+
+        <div class="section-label">Checklist de Carregamento (7 Etapas)</div>
+        <div class="stepper">
+          ${stepsHtml}
+        </div>
+
+        <div class="detail-footer">
+          <div class="notes-bar">
+            <strong style="font-size:12px;">Observações Gerais:</strong>
+            <input type="text" ${disAttr} value="${escapeAttr(s.obs)}" onchange="updateObs('${escapeAttr(s.id)}', this.value)" placeholder="Adicionar observação geral..." />
+          </div>
+          <div class="footer-meta">
+            <span>Última atualização: <strong>${escapeHtml(s.lastUpdate)}</strong></span>
+            <button class="btn-danger-link" ${disAttr} onclick="reportIssue('${escapeAttr(s.id)}')">⚠️ Reportar Problema / Bloqueio</button>
+          </div>
+          <section class="audit-panel" aria-label="Histórico de alterações">
+            <strong style="font-size:13px;">🕘 Últimas alterações</strong>
+            <ul class="audit-list">${activityHtml}</ul>
+          </section>
+        </div>
+      `;
+    }
+
+    async function reopenFinishedShipment(id) {
+      if (!isAdmin()) {
+        showToast("Apenas ADM pode reabrir carregamentos finalizados.", false);
+        return;
+      }
+      const s = shipments.find(item => item.id === id);
+      if (!s) return;
+
+      lastActionBackup = JSON.parse(JSON.stringify(shipments));
+      const nowDt = getCurrentDateTimeStr();
+      s.currentStep = 6;
+      s.dataLiberacao = null;
+      s.subInfo[6] = "Reaberto pelo ADM para edição";
+      s.lastUpdate = `${nowDt} (Reaberto por ADM: ${currentUser?.name || "ADM"})`;
+
+      showToast(`Carregamento #${s.id} reaberto para edição pelo ADM.`, true);
+      renderAllViews();
+      await saveShipmentsToServer();
+    }
+
+    async function updateLoadingTimes(id, which, val) {
+      const s = shipments.find(item => item.id === id);
+      if (!s || !canEditShipment(s)) return;
+      if (which === "start") s.loadingStartTime = val;
+      if (which === "end") s.loadingEndTime = val;
+      s.lastUpdate = `${getCurrentDateTimeStr()} por ${currentUser?.name || s.operador}`;
+      renderReport();
+      await saveShipmentsToServer();
+    }
+
+    async function fillLoadingNow(id) {
+      const s = shipments.find(item => item.id === id);
+      if (!s || !canEditShipment(s)) return;
+      const now = getCurrentTimeStr();
+      if (!s.loadingStartTime) {
+        s.loadingStartTime = now;
+      } else if (!s.loadingEndTime) {
+        s.loadingEndTime = now;
+      } else {
+        s.loadingEndTime = now;
+      }
+      s.lastUpdate = `${getCurrentDateTimeStr()} por ${currentUser?.name || s.operador}`;
+      renderDetail();
+      renderReport();
+      await saveShipmentsToServer();
+    }
+
+    async function toggleAwaitingLaudos(id, checked) {
+      const s = shipments.find(item => item.id === id);
+      if (!s || !canEditShipment(s)) return;
+      s.awaitingLaudos = Boolean(checked);
+      s.lastUpdate = `${getCurrentDateTimeStr()} por ${currentUser?.name || s.operador}`;
+      renderHome();
+      renderList();
+      renderDetail();
+      renderReport();
+      await saveShipmentsToServer();
+    }
+
+    async function updateStepNote(id, stepIdx, val) {
+      const s = shipments.find(item => item.id === id);
+      if (!s || !canEditShipment(s)) return;
+      const norm = normalizeShipment(s);
+      norm.stepNotes[stepIdx] = val;
+      Object.assign(s, norm);
+      s.lastUpdate = `${getCurrentDateTimeStr()} por ${currentUser?.name || s.operador}`;
+      renderReport();
+      await saveShipmentsToServer();
+    }
+
+    async function advanceStep(id) {
+      const s = shipments.find(item => item.id === id);
+      if (!s || s.currentStep >= 7 || !canEditShipment(s)) return;
+      if (s.rejected) {
+        showToast("Reabra a inspeção antes de avançar as etapas.", false);
+        return;
+      }
+
+      lastActionBackup = JSON.parse(JSON.stringify(shipments));
+
+      const nowTime = getCurrentTimeStr();
+      const nowDateTime = getCurrentDateTimeStr();
+      const idx = s.currentStep;
+
+      if (idx === 2 && !s.loadingEndTime) {
+        s.loadingEndTime = nowTime;
+      }
+
+      if (idx === 3) {
+        s.awaitingLaudos = false;
+      }
+
+      s.times[idx] = nowTime;
+      s.timestamps[idx] = nowDateTime;
+      s.subInfo[idx] = `Etapa finalizada em ${nowDateTime}`;
+      s.currentStep += 1;
+      s.lastUpdate = `${nowDateTime} por ${currentUser?.name || s.operador}`;
+
+      if (s.currentStep === 7) {
+        s.dataLiberacao = nowDateTime;
+        showToast(`Carregamento #${s.id} (${s.cavalo}) finalizado em ${nowDateTime} e movido para Histórico / Estoque!`, true);
+      } else {
+        showToast(`Etapa "${STEP_DEFINITIONS[idx].title}" concluída em ${nowDateTime}.`, true);
+      }
+
+      renderAllViews();
+      await saveShipmentsToServer();
+    }
+
+    async function reproveInspection(id) {
+      const s = shipments.find(item => item.id === id);
+      if (!s || !canEditShipment(s)) return;
+
+      lastActionBackup = JSON.parse(JSON.stringify(shipments));
+      const nowTime = getCurrentTimeStr();
+      const nowDateTime = getCurrentDateTimeStr();
+      const motivo = prompt("Informe o motivo da reprovação na Avaliação / Inspeção (opcional):", "Não conformidade na vistoria do veículo");
+
+      s.rejected = true;
+      s.awaitingLaudos = false;
+      s.rejectedAt = nowTime;
+      s.rejectedReason = motivo && motivo.trim() ? motivo.trim() : "Reprovado na Avaliação / Inspeção";
+      s.subInfo[1] = `REPROVADO em ${nowDateTime} — ${s.rejectedReason}`;
+      s.stepNotes[1] = s.stepNotes[1] ? `${s.stepNotes[1]} | Reprovado: ${s.rejectedReason}` : `Reprovado: ${s.rejectedReason}`;
+      s.obs = `[REPROVADO NA INSPEÇÃO] ${s.rejectedReason}`;
+      s.lastUpdate = `${nowDateTime} por ${currentUser?.name || s.operador}`;
+
+      showToast(`Registro #${s.id} (${s.cavalo}) REPROVADO na verificação/inspeção.`, true);
+      renderAllViews();
+      await saveShipmentsToServer();
+    }
+
+    async function reopenInspection(id) {
+      const s = shipments.find(item => item.id === id);
+      if (!s || !canEditShipment(s)) return;
+
+      lastActionBackup = JSON.parse(JSON.stringify(shipments));
+      const nowDateTime = getCurrentDateTimeStr();
+
+      s.rejected = false;
+      s.rejectedAt = null;
+      s.rejectedReason = null;
+      s.subInfo[1] = s.produto === "SEBO"
+        ? "Verificar limpeza interna e temperatura do tanque"
+        : "Vistoria de limpeza, odor e lonas do baú";
+      s.lastUpdate = `${nowDateTime} por ${currentUser?.name || s.operador}`;
+
+      showToast(`Inspeção do registro #${s.id} (${s.cavalo}) reaberta.`, true);
+      renderAllViews();
+      await saveShipmentsToServer();
+    }
+
+    /* ==================== HISTÓRICO / ESTOQUE LOGIC ==================== */
+    function renderHistory() {
+      const completed = shipments.filter(s => s.currentStep >= 7);
+      const totalFarinha = completed.filter(s => s.produto === "FARINHA").length;
+      const totalSebo = completed.filter(s => s.produto === "SEBO").length;
+
+      document.getElementById("historyKpiGrid").innerHTML = `
+        <div class="kpi-card">
+          <span class="kpi-label">Cargas Finalizadas</span>
+          <span class="kpi-value" style="color:#059669;">${completed.length}</span>
+          <span class="kpi-sub">Total liberado na portaria</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Saídas de FARINHA</span>
+          <span class="kpi-value" style="color:#d97706;">${totalFarinha}</span>
+          <span class="kpi-sub">Cargas baixadas do estoque</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Saídas de SEBO</span>
+          <span class="kpi-value" style="color:#1e40af;">${totalSebo}</span>
+          <span class="kpi-sub">Cargas bombeadas / liberadas</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Em Andamento</span>
+          <span class="kpi-value">${shipments.length - completed.length}</span>
+          <span class="kpi-sub">Aguardando conclusão</span>
+        </div>
+      `;
+
+      const typeFilter = document.getElementById("historyTypeFilter").value;
+      const query = normalizeSearchText(document.getElementById("historySearch").value);
+      const container = document.getElementById("historyTableContainer");
+
+      const filtered = completed.filter(s => {
+        if (typeFilter === "FARINHA" && s.produto !== "FARINHA") return false;
+        if (typeFilter === "SEBO" && s.produto !== "SEBO") return false;
+        if (typeFilter !== "ALL" && typeFilter !== "FARINHA" && typeFilter !== "SEBO" && s.tipo !== typeFilter) return false;
+
+        return !query || shipmentSearchText(s).includes(query);
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <strong>Nenhum carregamento finalizado no histórico</strong>
+            <p>Quando um veículo concluir as <strong>7 etapas</strong> do checklist (botão <em>Liberar Saída</em>), o registro completo aparecerá aqui para controle de estoque.</p>
+          </div>
+        `;
+        return;
+      }
+
+      let rowsHtml = "";
+      filtered.forEach(s => {
+        const chips = s.times.map((t, i) => {
+          const dt = s.timestamps?.[i] || t || "--:--";
+          return `<span class="t-chip">${SHORT_STEP_NAMES[i]}: <strong>${escapeHtml(dt)}</strong></span>`;
+        }).join("");
+        const ordemLabel = getOrderNumber(s);
+        const volLabel = s.produto === "SEBO" ? "Vol. Previsto" : "Qtd. Big Bag";
+
+        rowsHtml += `
+          <tr onclick="selectedId='${escapeAttr(s.id)}'; switchView('list');">
+            <td>
+              <strong>#${escapeHtml(s.id)}</strong><br/>
+              <span style="font-size:11px; color:#64748b;">${escapeHtml(s.dataLiberacao || s.dataRegistro)}</span>
+            </td>
+            <td>
+              <strong>${escapeHtml(s.cavalo)}</strong><br/>
+              <span style="font-size:11px; color:#64748b;">Ordem: ${escapeHtml(ordemLabel)} • Mot: ${escapeHtml(s.motorista)}</span>
+            </td>
+            <td>
+              <span class="badge ${s.produto === "FARINHA" ? "badge-farinha" : "badge-sebo"}">${escapeHtml(s.tipo)}</span>
+              <div style="font-size:12px; font-weight:600; margin-top:4px;">Produto: ${escapeHtml(s.produto)}</div>
+              <div style="font-size:11px; color:#64748b;">${escapeHtml(volLabel)}: ${escapeHtml(s.detalheCarga)}</div>
+            </td>
+            <td>
+              <strong>${escapeHtml(s.destino)}</strong><br/>
+              <span style="font-size:11px; color:#64748b;">Op: ${escapeHtml(s.operador)}</span>
+            </td>
+            <td>
+              <div class="timeline-chips">${chips}</div>
+            </td>
+          </tr>
+        `;
+      });
+
+      container.innerHTML = `
+        <table class="mini-table">
+          <thead>
+            <tr>
+              <th>ID / Liberação</th>
+              <th>Veículo / Ordem / Motorista</th>
+              <th>Tipo / Produto & Volume</th>
+              <th>Cliente / Operador</th>
+              <th>Linha do Tempo (7 Etapas)</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      `;
+    }
+
+    function exportHistoryCSV() {
+      const completed = shipments.filter(s => s.currentStep >= 7);
+      if (completed.length === 0) {
+        showToast("Não há carregamentos finalizados para exportar.", false);
+        return;
+      }
+
+      const headers = ["ID", "Data_Liberacao", "Cavalo", "Ordem_Pedido", "Tipo_Produto", "Descricao_Produto", "Qtd_Volume", "Cliente", "Motorista", "Chegada", "Vistoria", "Carregamento", "Qualidade_CQ", "Faturamento", "Docs_Saida", "Liberacao_Final"];
+      const rows = completed.map(s => [
+        s.id,
+        s.dataLiberacao || s.dataRegistro,
+        s.cavalo,
+        `"${getOrderNumber(s)}"`,
+        `"${s.tipo}"`,
+        `"${s.produto}"`,
+        `"${s.detalheCarga}"`,
+        `"${s.destino}"`,
+        `"${s.motorista}"`,
+        ...s.times.map((t, i) => `"${s.timestamps?.[i] || t || ""}"`)
+      ]);
+
+      const csvContent = "\uFEFF" + [headers.join(";"), ...rows.map(r => r.join(";"))].join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      link.setAttribute("download", `historico_carregamentos_${getCurrentDateStr().replace(/\//g, "-")}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    /* ==================== RELATÓRIO DE CARREGAMENTO LOGIC ==================== */
+    function openReportForShipment(id) {
+      selectedId = id;
+      switchView("report");
+    }
+
+    function renderReport() {
+      const listEl = document.getElementById("reportList");
+      const mainEl = document.getElementById("reportMain");
+      if (!listEl || !mainEl) return;
+
+      const query = normalizeSearchText(document.getElementById("reportSearch")?.value || "");
+      const filtered = shipments.filter(s => {
+        if (!query) return true;
+        return shipmentSearchText(s).includes(query);
+      });
+
+      listEl.innerHTML = "";
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="empty-state"><strong>Nenhum carregamento encontrado</strong><p>Registre ou pesquise um carregamento para visualizar o relatório.</p></div>`;
+      } else {
+        filtered.forEach(item => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `report-item-btn ${item.id === selectedId ? "active" : ""}`;
+          btn.onclick = () => {
+            selectedId = item.id;
+            renderReport();
+          };
+          btn.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="font-size:13px; color:#111e2e;">#${escapeHtml(item.id)} • ${escapeHtml(item.cavalo)}</strong>
+              <span class="badge ${item.produto === "FARINHA" ? "badge-farinha" : "badge-sebo"}">${escapeHtml(item.tipo)}</span>
+            </div>
+            <span style="font-size:11px; color:#64748b;">Ordem: ${escapeHtml(getOrderNumber(item))}</span>
+            <span style="font-size:11px; color:#475569;">${escapeHtml(item.destino)}</span>
+          `;
+          listEl.appendChild(btn);
+        });
+      }
+
+      const currentRaw = shipments.find(item => item.id === selectedId) || shipments[0];
+      if (!currentRaw) {
+        mainEl.innerHTML = `
+          <div class="empty-state" style="margin:auto;">
+            <strong>Nenhum relatório disponível</strong>
+            <p>Cadastre um carregamento no Painel Inicial para gerar o relatório único do veículo.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const s = normalizeShipment(currentRaw);
+      const ordemLabel = getOrderNumber(s);
+      const volLabel = s.produto === "SEBO" ? "VOLUME PREVISTO" : "QUANTIDADE BIG BAG";
+
+      const collectedNotes = STEP_DEFINITIONS.map((def, idx) => {
+        const note = (s.stepNotes[idx] || "").trim();
+        return note ? `<li><strong>${escapeHtml(def.title)}:</strong> ${escapeHtml(note)}</li>` : "";
+      }).filter(Boolean).join("");
+
+      const stepsRows = STEP_DEFINITIONS.map((def, idx) => {
+        const done = idx < s.currentStep;
+        const isCurrent = idx === s.currentStep && !s.rejected;
+        const dtStr = s.timestamps[idx] || (s.times[idx] ? `${s.dataRegistro || getCurrentDateStr()} ${s.times[idx]}` : "Pendente");
+        const noteVal = (s.stepNotes[idx] || "").trim() || "—";
+
+        let extraInfo = "";
+        if (idx === 2) {
+          extraInfo = `<div style="font-size:11px; color:#1e40af; margin-top:3px;">Início: <strong>${escapeHtml(s.loadingStartTime || "--:--")}</strong> | Término: <strong>${escapeHtml(s.loadingEndTime || "--:--")}</strong></div>`;
+        } else if (idx === 3) {
+          extraInfo = `<div style="font-size:11px; color:${s.awaitingLaudos ? "#a16207" : "#475569"}; margin-top:3px;">Status Laudos: <strong>${s.awaitingLaudos ? "AGUARDANDO LAUDOS" : "Normal / Liberado"}</strong></div>`;
+        }
+
+        const statusBadge = s.rejected && idx === 1
+          ? `<span style="color:#dc2626; font-weight:700;">Reprovado</span>`
+          : (done
+            ? `<span style="color:#059669; font-weight:700;">Concluído</span>`
+            : (isCurrent ? `<span style="color:#d97706; font-weight:700;">Em andamento</span>` : `<span style="color:#64748b;">Aguardando</span>`));
+
+        return `
+          <tr>
+            <td><strong>${escapeHtml(def.title)}</strong>${extraInfo}</td>
+            <td>${statusBadge}</td>
+            <td>${escapeHtml(dtStr)}</td>
+            <td>${escapeHtml(noteVal)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      mainEl.innerHTML = `
+        <div class="report-sheet">
+          <div class="panel-box-header" style="margin-bottom:0;">
+            <div>
+              <h2>📄 Relatório de Carregamento — #${escapeHtml(s.id)}</h2>
+              <p>Vinculado exclusivamente ao carregamento #${escapeHtml(s.id)} • Placa ${escapeHtml(s.cavalo)} • Ordem/Pedido ${escapeHtml(ordemLabel)}</p>
+            </div>
+            <button type="button" class="btn-outline" onclick="window.print()">🖨️ Imprimir Relatório</button>
+          </div>
+
+          <div class="report-meta-grid">
+            <div><span>ID DO CARREGAMENTO</span><strong>#${escapeHtml(s.id)}</strong></div>
+            <div><span>PLACA DO CAVALO</span><strong>${escapeHtml(s.cavalo)}</strong></div>
+            <div><span>ORDEM / PEDIDO</span><strong>${escapeHtml(ordemLabel)}</strong></div>
+            <div><span>TIPO / PRODUTO</span><strong>${escapeHtml(s.tipo)} (${escapeHtml(s.produto)})</strong></div>
+            <div><span>${escapeHtml(volLabel)}</span><strong>${escapeHtml(s.detalheCarga)}</strong></div>
+            <div><span>CLIENTE / DESTINO</span><strong>${escapeHtml(s.destino)}</strong></div>
+            <div><span>MOTORISTA</span><strong>${escapeHtml(s.motorista)}</strong></div>
+            <div><span>TRANSPORTADORA</span><strong>${escapeHtml(s.transportadora)}</strong></div>
+            <div><span>OPERADOR RESPONSÁVEL</span><strong>${escapeHtml(s.operador)}</strong></div>
+          </div>
+
+          <div>
+            <div class="section-label">Data, Hora e Observações por Etapa (7 Etapas)</div>
+            <table class="report-steps-table">
+              <thead>
+                <tr>
+                  <th>Etapa</th>
+                  <th>Status</th>
+                  <th>Data e Hora</th>
+                  <th>Observação da Etapa</th>
+                </tr>
+              </thead>
+              <tbody>${stepsRows}</tbody>
+            </table>
+          </div>
+
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px 16px;">
+            <div class="section-label" style="margin-bottom:8px;">Observações Reunidas do Carregamento #${escapeHtml(s.id)}</div>
+            <p style="font-size:12px; margin-bottom:8px;"><strong>Observação Geral:</strong> ${escapeHtml(s.obs || "—")}</p>
+            ${collectedNotes
+              ? `<ul style="padding-left:18px; font-size:12px; display:flex; flex-direction:column; gap:5px; color:#1e293b;">${collectedNotes}</ul>`
+              : `<p style="font-size:12px; color:#64748b;">Nenhuma observação específica registrada nas etapas até o momento.</p>`
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    async function undoLastStep() {
+      if (!lastActionBackup) return;
+      shipments = lastActionBackup.map(normalizeShipment);
+      lastActionBackup = null;
+      hideToast();
+      renderAllViews();
+      await saveShipmentsToServer();
+    }
+
+    function showToast(msg, allowUndo = true) {
+      const toast = document.getElementById("undoToast");
+      document.getElementById("toastMessage").textContent = msg;
+      document.getElementById("undoBtn").style.display = allowUndo ? "inline" : "none";
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(hideToast, 5000);
+    }
+
+    function hideToast() {
+      document.getElementById("undoToast").classList.remove("show");
+    }
+
+    async function updateObs(id, val) {
+      const s = shipments.find(item => item.id === id);
+      if (!s || !canEditShipment(s)) return;
+      s.obs = val;
+      s.lastUpdate = `${getCurrentDateTimeStr()} por ${currentUser?.name || s.operador}`;
+      renderReport();
+      await saveShipmentsToServer();
+    }
+
+    async function reportIssue(id) {
+      const s = shipments.find(item => item.id === id);
+      if (!s || !canEditShipment(s)) return;
+      const motivo = prompt("Descreva a ocorrência (ex: Umidade na carreta, troca de lona, atraso carregamento):");
+      if (motivo) {
+        const nowDt = getCurrentDateTimeStr();
+        s.obs = `[ALERTA] ${motivo}`;
+        const curIdx = Math.min(Math.max(Number(s.currentStep) || 0, 0), 6);
+        s.stepNotes[curIdx] = s.stepNotes[curIdx] ? `${s.stepNotes[curIdx]} | [ALERTA] ${motivo}` : `[ALERTA] ${motivo}`;
+        s.lastUpdate = `${nowDt} por ${currentUser?.name || s.operador}`;
+        renderDetail();
+        renderReport();
+        await saveShipmentsToServer();
+      }
+    }
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+
+    // Initial load
+    updateLiveClock();
+    setInterval(updateLiveClock, 15000);
+    setInterval(() => {
+      if (currentUser) {
+        renderHome();
+        renderList();
+      }
+    }, 60000);
+    updateFormProductFromType();
+    initAuthAndApp();
+  </script>
+</body>
+</html>
