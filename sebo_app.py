@@ -251,7 +251,7 @@ def save_record():
 
 
 @app.delete("/api/estoque/<record_id>")
-def delete_record():
+def delete_record(record_id):
     user = authenticated_user()
     if not user:
         return jsonify({"ok": False, "error": "Não autenticado."}), 401
