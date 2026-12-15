@@ -44,9 +44,11 @@ COLECOES_PERMITIDAS = {
 
 usuarios = db["usuarios"]
 carregamentos = db["carregamentos"]
+notificacoes = db["notificacoes"]
 try:
     usuarios.create_index([("usuario", ASCENDING)], unique=True)
     carregamentos.create_index([("id", ASCENDING)], unique=True)
+    notificacoes.create_index([("shipment_id", ASCENDING), ("created_at", ASCENDING)])
 except PyMongoError:
     pass
 
@@ -94,6 +96,42 @@ def quality_controlled_step_changed(existing, incoming):
             return True
     return False
 USER_CREATION_GATE_PASSWORD = os.environ.get("USER_CREATION_GATE_PASSWORD")
+STEP_NAMES = (
+    "Chegada do Veículo",
+    "Avaliação / Inspeção",
+    "Carregamento (Operação)",
+    "Documentação de Qualidade (CQ)",
+    "Faturamento (NF-e)",
+    "Liberação de Saída (Docs prontos)",
+    "Saída / Veículo Liberado",
+)
+
+
+def criar_notificacao_carregamento(shipment_id, shipment, kind, step_number, step_name, user, reason=None):
+    plate = str(shipment.get("cavalo", "")).strip()
+    vehicle_label = f" ({plate})" if plate else ""
+    actor = str(user.get("name") or user.get("username") or "Usuário")
+    if kind == "rejected":
+        message = f"Carregamento #{shipment_id}{vehicle_label} reprovado na Avaliação / Inspeção"
+        if reason:
+            message += f": {reason}"
+    else:
+        message = f"Carregamento #{shipment_id}{vehicle_label} — etapa {step_number}, {step_name}, concluída por {actor}."
+
+    notification = {
+        "shipment_id": str(shipment_id),
+        "shipment_label": f"#{shipment_id}{vehicle_label}",
+        "kind": kind,
+        "step_number": step_number,
+        "step_name": step_name,
+        "message": message,
+        "created_by": actor,
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+    }
+    result = notificacoes.insert_one(notification)
+    notification["id"] = str(result.inserted_id)
+    notification.pop("_id", None)
+    return notification
 
 
 def obter_colecao(nome: str):
@@ -323,6 +361,29 @@ def api_admin_delete_user(username):
     return jsonify({"ok": True, "username": normalized_username}), 200
 
 
+@app.route("/api/notifications", methods=["GET"])
+def api_list_notifications():
+    user = usuario_autenticado()
+    if not user:
+        return jsonify({"ok": False, "error": "Não autenticado."}), 401
+
+    documents = list(notificacoes.find().sort("created_at", -1).limit(200))
+    items = []
+    for document in documents:
+        items.append({
+            "id": str(document.get("_id", "")),
+            "shipment_id": str(document.get("shipment_id", "")),
+            "shipment_label": str(document.get("shipment_label", "")),
+            "kind": str(document.get("kind", "step_completed")),
+            "step_number": document.get("step_number"),
+            "step_name": str(document.get("step_name", "")),
+            "message": str(document.get("message", "")),
+            "created_by": str(document.get("created_by", "")),
+            "created_at": str(document.get("created_at", "")),
+        })
+    return jsonify({"ok": True, "notifications": items}), 200
+
+
 @app.route("/api/shipments", methods=["GET", "POST"])
 def api_shipments():
     user = usuario_autenticado()
@@ -350,6 +411,7 @@ def api_shipments():
     now = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
     versions = {}
     pending = []
+    finalized_shipment_ids = set()
     for position, original in enumerate(incoming):
         item = dict(original)
         shipment_id = str(item.pop("id")).strip()
@@ -358,6 +420,12 @@ def api_shipments():
         item.pop("updated_at", None)
         item.pop("_order", None)
         existing = carregamentos.find_one({"id": shipment_id})
+        try:
+            current_step = int(item.get("currentStep", 0) or 0)
+        except (TypeError, ValueError):
+            return jsonify({"ok": False, "error": "Etapa do carregamento inválida."}), 400
+        if current_step >= 7:
+            finalized_shipment_ids.add(shipment_id)
         if user.get("role") not in {"ADM", "QUALIDADE"} and quality_controlled_step_changed(existing, item):
             return jsonify({"ok": False, "error": "Apenas ADM ou QUALIDADE podem alterar as etapas 2, 4 e 5."}), 403
         if existing:
@@ -374,9 +442,11 @@ def api_shipments():
                 return jsonify({"ok": False, "error": f"O carregamento {shipment_id} foi alterado por outra pessoa. Recarregue os dados antes de salvar."}), 409
 
         item.update({"id": shipment_id, "_order": position, "updated_at": now})
-        pending.append((shipment_id, client_version, bool(existing), item))
+        pending.append((shipment_id, client_version, existing, item))
 
-    for shipment_id, client_version, existed, item in pending:
+    created_notifications = []
+    for shipment_id, client_version, existing, item in pending:
+        existed = bool(existing)
         selector = {"id": shipment_id, "updated_at": client_version} if existed else {"id": shipment_id}
         try:
             result = carregamentos.replace_one(selector, item, upsert=not existed)
@@ -386,7 +456,34 @@ def api_shipments():
             return jsonify({"ok": False, "error": f"O carregamento {shipment_id} mudou durante o salvamento. Recarregue os dados."}), 409
         versions[shipment_id] = now
 
-    return jsonify({"ok": True, "saved": {"updated_at": now}, "versions": versions}), 200
+        previous_step = int(existing.get("currentStep", 0) or 0) if existing else 0
+        next_step = int(item.get("currentStep", previous_step) or 0)
+        for step_index in range(max(0, previous_step), min(7, next_step)):
+            created_notifications.append(
+                criar_notificacao_carregamento(
+                    shipment_id, item, "step_completed", step_index + 1,
+                    STEP_NAMES[step_index], user
+                )
+            )
+
+        previous_rejected = bool(existing.get("rejected", False)) if existing else False
+        if not previous_rejected and bool(item.get("rejected", False)):
+            created_notifications.append(
+                criar_notificacao_carregamento(
+                    shipment_id, item, "rejected", 2,
+                    STEP_NAMES[1], user, item.get("rejectedReason")
+                )
+            )
+
+    if finalized_shipment_ids:
+        notificacoes.delete_many({"shipment_id": {"$in": list(finalized_shipment_ids)}})
+
+    return jsonify({
+        "ok": True,
+        "saved": {"updated_at": now},
+        "versions": versions,
+        "notifications": created_notifications,
+    }), 200
 
 
 
@@ -402,6 +499,7 @@ def api_delete_shipment(shipment_id):
     result = carregamentos.delete_one({"id": shipment_id})
     if result.deleted_count == 0:
         return jsonify({"ok": False, "error": "Carregamento não encontrado."}), 404
+    notificacoes.delete_many({"shipment_id": shipment_id})
     return jsonify({"ok": True, "deleted_id": shipment_id}), 200
 
 # CADASTRO: POST /cadastro com {"usuario": "...", "senha": "..."}
