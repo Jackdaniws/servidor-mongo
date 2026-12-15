@@ -239,7 +239,9 @@ def save_record():
     }
     try:
         result = registros.insert_one(record)
-        record["id"] = str(result.inserted_id)
+        record_id = str(result.inserted_id)
+        record.pop("_id", None)
+        record["id"] = record_id
         return jsonify({"ok": True, "record": record}), 201
     except PyMongoError:
         app.logger.exception("Falha ao salvar registro de estoque na coleção sebo")
