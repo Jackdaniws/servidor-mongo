@@ -181,16 +181,5 @@ def save_record():
         app.logger.exception("Falha ao salvar registro de estoque na coleção sebo")
         return jsonify({"ok": False, "error": "Não foi possível salvar o registro no banco."}), 500
 
-    if not record["date"]:
-        return jsonify({"ok": False, "error": "Informe a data do registro."}), 400
-    try:
-        result = registros.insert_one(record)
-        record.pop("_id", None)
-        record["id"] = str(result.inserted_id)
-        return jsonify({"ok": True, "record": record}), 201
-    except PyMongoError:
-        return jsonify({"ok": False, "error": "Não foi possível salvar o registro no banco."}), 500
-
-
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "10000")))
