@@ -109,6 +109,8 @@ body{background:linear-gradient(180deg,#eaf0f3 0,#f4f6f7 300px);font-family:Inte
 @media(max-width:380px){.meta{grid-template-columns:1fr 1fr}.meta>div:first-child{grid-column:1/-1}.grid{grid-template-columns:1fr}.choice-grid{grid-template-columns:1fr 1fr}}
 
 
+.list-layout{grid-template-columns:minmax(0,1fr);max-width:440px!important;margin-left:auto!important;margin-right:auto!important}
+.list-layout .choice{justify-content:flex-start!important;text-align:left!important;min-height:48px}
 /* Centralização das opções de nível */
 #stockForm .section-title:nth-of-type(2) + .card,
 #stockForm .section-title:nth-of-type(3) + .card{max-width:720px;margin-left:auto;margin-right:auto}
@@ -161,7 +163,7 @@ body{background:linear-gradient(180deg,#eaf0f3 0,#f4f6f7 300px);font-family:Inte
     <div class="card">
       <div class="field">
         <label>Tanquinho 1</label>
-        <div class="choice-grid">
+        <div class="choice-grid list-layout">
           <label class="choice"><input type="radio" name="tankinho1_state" value="vazio"><span><strong>Vazio</strong></span></label>
           <label class="choice"><input type="radio" name="tankinho1_state" value="metade"><span><strong>Metade</strong></span></label>
           <label class="choice"><input type="radio" name="tankinho1_state" value="cheio"><span><strong>Cheio</strong></span></label>
@@ -169,7 +171,7 @@ body{background:linear-gradient(180deg,#eaf0f3 0,#f4f6f7 300px);font-family:Inte
       </div>
       <div class="field" style="margin-top:14px">
         <label>Tanquinho 2</label>
-        <div class="choice-grid">
+        <div class="choice-grid list-layout">
           <label class="choice"><input type="radio" name="tankinho2_state" value="vazio"><span><strong>Vazio</strong></span></label>
           <label class="choice"><input type="radio" name="tankinho2_state" value="metade"><span><strong>Metade</strong></span></label>
           <label class="choice"><input type="radio" name="tankinho2_state" value="cheio"><span><strong>Cheio</strong></span></label>
@@ -181,7 +183,7 @@ body{background:linear-gradient(180deg,#eaf0f3 0,#f4f6f7 300px);font-family:Inte
     <div class="card">
       <div class="field">
         <label>Batedor</label>
-        <div class="choice-grid">
+        <div class="choice-grid list-layout">
           <label class="choice"><input type="radio" name="beater" value="cheio"><span><strong>Cheio</strong></span></label>
           <label class="choice"><input type="radio" name="beater" value="acima_do_meio"><span><strong>Acima do meio</strong></span></label>
           <label class="choice"><input type="radio" name="beater" value="meio"><span><strong>Meio</strong></span></label>
