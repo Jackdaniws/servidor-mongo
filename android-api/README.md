@@ -1,9 +1,9 @@
 # API para o app Android
 
-Este serviço expõe as rotas de leitura, criação, alteração e exclusão para as
-coleções `dados_compartilhados`, `sebo`, `farinha`, `quimicos`, `embalagens` e
-`carregamentos`. As rotas de dados exigem uma sessão válida obtida pelo login do
-app. A URI e a senha do Atlas ficam somente no servidor.
+Este serviço expõe rotas de leitura, criação, alteração e exclusão para todas as
+coleções existentes no banco configurado. As rotas de dados exigem uma sessão
+válida obtida pelo login do app. A coleção `usuarios` e coleções internas do
+MongoDB ficam fora do CRUD genérico para proteger dados de autenticação.
 
 ## Publicar no Render
 
@@ -43,5 +43,6 @@ nova versão do app.
 - `POST /api/auth/login` e `POST /cadastro` para compatibilidade do login atual
 - As operações em coleções exigem login e usam o cookie de sessão do app.
 
-O serviço dá acesso somente às coleções listadas acima. A coleção `usuarios` não
-é exposta pelas rotas genéricas, para não revelar hashes de senha.
+O serviço identifica as coleções existentes dinamicamente. Coleções novas ficam
+disponíveis automaticamente após serem criadas no banco. `usuarios` e nomes
+`system.*` não são aceitos pelas rotas genéricas.
