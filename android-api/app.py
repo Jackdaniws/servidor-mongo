@@ -32,14 +32,7 @@ app.config.update(
 client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=8000)
 db = client[os.environ.get("MONGO_DATABASE", "meu_app_db")]
 users = db["usuarios"]
-ALLOWED_COLLECTIONS = {
-    "dados_compartilhados",
-    "sebo",
-    "farinha",
-    "quimicos",
-    "embalagens",
-    "carregamentos",
-}
+SENSITIVE_COLLECTIONS = {"usuarios"}
 
 try:
     users.create_index([("usuario", ASCENDING)], unique=True)
@@ -72,14 +65,31 @@ def login_required(handler):
 
 
 def collection_for(name):
-    clean_name = str(name or "").strip().lower()
-    return db[clean_name] if clean_name in ALLOWED_COLLECTIONS else None
+    clean_name = str(name or "").strip()
+    if not clean_name or clean_name.lower().startswith("system."):
+        return None
+    if clean_name.lower() in SENSITIVE_COLLECTIONS:
+        return None
+    return db[clean_name] if clean_name in db.list_collection_names() else None
+
+
+def public_collection_names():
+    return sorted(
+        name for name in db.list_collection_names()
+        if not name.lower().startswith("system.") and name.lower() not in SENSITIVE_COLLECTIONS
+    )
 
 
 def json_doc(document):
-    result = dict(document)
-    if "_id" in result:
-        result["_id"] = str(result["_id"])
+    result = {}
+    for key, value in document.items():
+        if key == "_id":
+            result[key] = str(value)
+        elif isinstance(value, datetime):
+            dt = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+            result[key] = dt.isoformat()
+        else:
+            result[key] = value
     return result
 
 
@@ -155,7 +165,7 @@ def cadastro():
 def buscar_todos(collection_name):
     collection = collection_for(collection_name)
     if collection is None:
-        return jsonify({"erro": "Coleção inválida", "colecoes_validas": sorted(ALLOWED_COLLECTIONS)}), 400
+        return jsonify({"erro": "Coleção inválida", "colecoes_validas": public_collection_names()}), 400
     return jsonify([json_doc(document) for document in collection.find().limit(5000)]), 200
 
 
@@ -164,7 +174,7 @@ def buscar_todos(collection_name):
 def buscar_por_id(collection_name, record_id):
     collection = collection_for(collection_name)
     if collection is None:
-        return jsonify({"erro": "Coleção inválida", "colecoes_validas": sorted(ALLOWED_COLLECTIONS)}), 400
+        return jsonify({"erro": "Coleção inválida", "colecoes_validas": public_collection_names()}), 400
     try:
         object_id = ObjectId(record_id)
     except (InvalidId, TypeError):
@@ -180,7 +190,7 @@ def buscar_por_id(collection_name, record_id):
 def salvar(collection_name):
     collection = collection_for(collection_name)
     if collection is None:
-        return jsonify({"erro": "Coleção inválida", "colecoes_validas": sorted(ALLOWED_COLLECTIONS)}), 400
+        return jsonify({"erro": "Coleção inválida", "colecoes_validas": public_collection_names()}), 400
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or not data:
         return jsonify({"erro": "Envie um objeto JSON válido."}), 400
@@ -194,7 +204,7 @@ def salvar(collection_name):
 def atualizar(collection_name, record_id):
     collection = collection_for(collection_name)
     if collection is None:
-        return jsonify({"erro": "Coleção inválida", "colecoes_validas": sorted(ALLOWED_COLLECTIONS)}), 400
+        return jsonify({"erro": "Coleção inválida", "colecoes_validas": public_collection_names()}), 400
     try:
         object_id = ObjectId(record_id)
     except (InvalidId, TypeError):
@@ -214,7 +224,7 @@ def atualizar(collection_name, record_id):
 def deletar(collection_name, record_id):
     collection = collection_for(collection_name)
     if collection is None:
-        return jsonify({"erro": "Coleção inválida", "colecoes_validas": sorted(ALLOWED_COLLECTIONS)}), 400
+        return jsonify({"erro": "Coleção inválida", "colecoes_validas": public_collection_names()}), 400
     try:
         object_id = ObjectId(record_id)
     except (InvalidId, TypeError):
