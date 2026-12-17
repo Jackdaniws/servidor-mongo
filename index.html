@@ -2013,13 +2013,6 @@
           </div>
 
           <form id="vehicleForm" class="form-grid" onsubmit="handleCreateShipment(event)">
-            <div class="form-group full" style="background:#f8fafc;border:1px dashed #94a3b8;border-radius:8px;padding:12px;">
-              <label for="platePhoto">📷 Identificar placa pela foto</label>
-              <input type="file" id="platePhoto" accept="image/*" capture="environment" onchange="recognizeVehiclePlate(event)" style="background:#fff;" />
-              <small style="color:#64748b;">Tire uma foto ou escolha uma imagem nítida da placa. Confira o resultado antes de salvar.</small>
-              <div id="plateOcrStatus" role="status" aria-live="polite" style="font-size:12px;margin-top:5px;color:#475569;"></div>
-            </div>
-
             <div class="form-group">
               <label for="fCavalo">Placa do Cavalo *</label>
               <input
@@ -2166,7 +2159,6 @@
     <button id="undoBtn" onclick="undoLastStep()">Desfazer</button>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script>
     const STEP_DEFINITIONS = [
       { title: "1. Chegada do Veículo", desc: "Registro de entrada na portaria / pátio", actionLabel: "Registrar Chegada" },
@@ -3071,79 +3063,6 @@
         document.getElementById("fOperador").value = currentUser.name;
       }
       updateFormProductFromType();
-    }
-
-    let plateOcrWorkerPromise = null;
-
-    async function recognizeVehiclePlate(event) {
-      const input = event.target;
-      const status = document.getElementById("plateOcrStatus");
-      const file = input.files && input.files[0];
-      if (!file) return;
-      if (!file.type.startsWith("image/")) {
-        status.textContent = "Selecione um arquivo de imagem válido.";
-        input.value = "";
-        return;
-      }
-      if (file.size > 12 * 1024 * 1024) {
-        status.textContent = "A imagem deve ter no máximo 12 MB.";
-        input.value = "";
-        return;
-      }
-      if (!window.Tesseract) {
-        status.textContent = "Reconhecimento indisponível no momento. Verifique sua conexão e tente novamente.";
-        return;
-      }
-
-      const plateInput = document.getElementById("fCavalo");
-      status.style.color = "#475569";
-      status.textContent = "Analisando a foto... isso pode levar alguns segundos.";
-      try {
-        if (!plateOcrWorkerPromise) {
-          plateOcrWorkerPromise = Tesseract.createWorker("eng", 1, {
-            logger: info => {
-              if (info.status === "recognizing text" && info.progress) {
-                status.textContent = "Analisando a imagem: " + Math.round(info.progress * 100) + "%";
-              }
-            }
-          });
-        }
-        const worker = await plateOcrWorkerPromise;
-        const imageUrl = URL.createObjectURL(file);
-        try {
-          const result = await worker.recognize(imageUrl);
-          const rawText = String(result.data && result.data.text || "").toUpperCase();
-          const candidates = rawText
-            .replace(/[^A-Z0-9\n]/g, " ")
-            .split(/\s+/)
-            .map(value => value.replace(/[^A-Z0-9]/g, ""))
-            .filter(value => value.length >= 7 && value.length <= 8);
-
-          const plate = candidates.find(value =>
-            /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(value) ||
-            /^[A-Z]{3}[0-9]{4}$/.test(value)
-          );
-
-          if (!plate) {
-            status.style.color = "#b45309";
-            status.textContent = "Não consegui confirmar uma placa. Tente outra foto mais nítida ou digite manualmente.";
-            return;
-          }
-
-          plateInput.value = plate;
-          plateInput.dispatchEvent(new Event("input", { bubbles: true }));
-          plateInput.dispatchEvent(new Event("change", { bubbles: true }));
-          status.style.color = "#047857";
-          status.textContent = "Placa identificada: " + plate + ". Confira se está correta antes de salvar.";
-        } finally {
-          URL.revokeObjectURL(imageUrl);
-        }
-      } catch (error) {
-        console.error("Falha no reconhecimento da placa:", error);
-        status.style.color = "#b91c1c";
-        status.textContent = "Não foi possível analisar a foto. Tente novamente ou informe a placa manualmente.";
-        plateOcrWorkerPromise = null;
-      }
     }
 
     async function handleCreateShipment(e) {
