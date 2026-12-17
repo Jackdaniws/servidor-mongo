@@ -3255,11 +3255,12 @@
 
     /* ==================== LISTA E CHECKLIST LOGIC ==================== */
     function updateTabCounts() {
-      const allCount = shipments.length;
-      const patioCount = shipments.filter(s => s.currentStep < 3).length;
-      const docsCount = shipments.filter(s => s.currentStep >= 3 && s.currentStep < 7).length;
-      const libCount = shipments.filter(s => s.currentStep >= 7).length;
-      const delayedCount = shipments.filter(s => getDelayInfo(s)).length;
+      const activeShipments = shipments.filter(s => Number(s.currentStep) < 7);
+      const allCount = activeShipments.length;
+      const patioCount = activeShipments.filter(s => s.currentStep < 3).length;
+      const docsCount = activeShipments.filter(s => s.currentStep >= 3).length;
+      const libCount = 0;
+      const delayedCount = activeShipments.filter(s => getDelayInfo(s)).length;
 
       document.querySelector('[data-filter="all"]').textContent = `Todos (${allCount})`;
       document.querySelector('[data-filter="patio"]').textContent = `No Pátio (${patioCount})`;
@@ -3295,10 +3296,12 @@
       const listEl = document.getElementById("shipmentList");
       listEl.innerHTML = "";
 
+      // A Lista de Carregamentos exibe somente registros ainda não finalizados.
       const filtered = shipments.filter(s => {
+        if (Number(s.currentStep) >= 7) return false;
         if (currentFilter === "patio" && s.currentStep >= 3) return false;
-        if (currentFilter === "docs" && (s.currentStep < 3 || s.currentStep >= 7)) return false;
-        if (currentFilter === "liberados" && s.currentStep < 7) return false;
+        if (currentFilter === "docs" && s.currentStep < 3) return false;
+        if (currentFilter === "liberados") return false;
         if (currentFilter === "delayed" && !getDelayInfo(s)) return false;
 
         return !query || shipmentSearchText(s).includes(query);
@@ -3307,8 +3310,8 @@
       if (filtered.length === 0) {
         listEl.innerHTML = `
           <div class="empty-state">
-            <strong>Nenhum carregamento na lista</strong>
-            <p>Clique em <strong>+ Novo</strong> para cadastrar um veículo no Painel Inicial.</p>
+            <strong>Nenhum carregamento em andamento</strong>
+            <p>Todos os carregamentos cadastrados já foram finalizados. Novos registros aparecerão aqui após o cadastro.</p>
           </div>
         `;
         return;
@@ -3360,7 +3363,8 @@
 
     function renderDetail() {
       const panel = document.getElementById("detailPanel");
-      const rawS = shipments.find(item => item.id === selectedId) || shipments[0];
+      const rawS = shipments.find(item => item.id === selectedId && Number(item.currentStep) < 7)
+        || shipments.find(item => Number(item.currentStep) < 7);
 
       if (!rawS) {
         panel.classList.remove("laudos-yellow");
