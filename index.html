@@ -3967,14 +3967,16 @@
       if (!listEl || !mainEl) return;
 
       const query = normalizeSearchText(document.getElementById("reportSearch")?.value || "");
+      // O relatório deve listar exclusivamente carregamentos finalizados (7 etapas concluídas).
       const filtered = shipments.filter(s => {
+        if (Number(s.currentStep) < 7) return false;
         if (!query) return true;
         return shipmentSearchText(s).includes(query);
       });
 
       listEl.innerHTML = "";
       if (filtered.length === 0) {
-        listEl.innerHTML = `<div class="empty-state"><strong>Nenhum carregamento encontrado</strong><p>Registre ou pesquise um carregamento para visualizar o relatório.</p></div>`;
+        listEl.innerHTML = `<div class="empty-state"><strong>Nenhum carregamento finalizado encontrado</strong><p>Somente carregamentos com as 7 etapas concluídas aparecem nesta área.</p></div>`;
       } else {
         filtered.forEach(item => {
           const btn = document.createElement("button");
@@ -3996,7 +3998,8 @@
         });
       }
 
-      const currentRaw = shipments.find(item => item.id === selectedId) || shipments[0];
+      // Mantém selecionado apenas um carregamento finalizado.
+      const currentRaw = filtered.find(item => item.id === selectedId) || filtered[0];
       if (!currentRaw) {
         mainEl.innerHTML = `
           <div class="empty-state" style="margin:auto;">
