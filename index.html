@@ -2210,6 +2210,10 @@
       return String(currentUser?.role || "").trim().toUpperCase() === "ADM";
     }
 
+    function isVisitor() {
+      return String(currentUser?.role || "").trim().toUpperCase() === "VISITANTE";
+    }
+
     function canEditShipment(s) {
       if (!s || !currentUser) return false;
       const role = String(currentUser.role || "").trim().toUpperCase();
@@ -2367,6 +2371,13 @@
       currentUser = user;
       const managePasswordsBtn = document.getElementById("managePasswordsBtn");
       if (managePasswordsBtn) managePasswordsBtn.style.display = user && String(user.role || "").toUpperCase() === "ADM" ? "inline-block" : "none";
+      const visitor = user && String(user.role || "").trim().toUpperCase() === "VISITANTE";
+      const homeNav = document.getElementById("nav-home");
+      const homeView = document.getElementById("view-home");
+      const newShipmentButton = document.querySelector(".btn-new");
+      if (homeNav) homeNav.style.display = visitor ? "none" : "";
+      if (homeView) homeView.style.display = visitor ? "none" : "";
+      if (newShipmentButton) newShipmentButton.style.display = visitor ? "none" : "";
       const avatar = document.getElementById("userAvatar");
       const nameEl = document.getElementById("userNameLabel");
       const roleEl = document.getElementById("userRoleLabel");
@@ -2859,6 +2870,10 @@
     }
 
     async function saveShipmentsToServer() {
+      if (isVisitor()) {
+        showToast("Usuários visitantes têm acesso somente para visualização.", false);
+        return;
+      }
       try {
         const previousById = new Map(lastSavedShipmentsSnapshot.map(item => [String(item.id), item]));
         shipments.forEach(shipment => {
@@ -2945,6 +2960,7 @@
     }
 
     function switchView(viewName) {
+      if (isVisitor() && viewName === "home") viewName = "list";
       document.querySelectorAll(".view-section").forEach(v => v.classList.remove("active"));
       document.querySelectorAll(".nav-link").forEach(l => l.classList.remove("active"));
 
@@ -3288,9 +3304,9 @@
       const listEl = document.getElementById("shipmentList");
       listEl.innerHTML = "";
 
-      // A Lista de Carregamentos exibe somente registros ainda não finalizados.
+      // Visitantes podem consultar todos os carregamentos; os demais mantêm a lista operacional.
       const filtered = shipments.filter(s => {
-        if (Number(s.currentStep) >= 7) return false;
+        if (!isVisitor() && Number(s.currentStep) >= 7) return false;
         if (currentFilter === "patio" && s.currentStep >= 3) return false;
         if (currentFilter === "docs" && s.currentStep < 3) return false;
         if (currentFilter === "liberados") return false;
@@ -3302,8 +3318,8 @@
       if (filtered.length === 0) {
         listEl.innerHTML = `
           <div class="empty-state">
-            <strong>Nenhum carregamento em andamento</strong>
-            <p>Todos os carregamentos cadastrados já foram finalizados. Novos registros aparecerão aqui após o cadastro.</p>
+            <strong>${isVisitor() ? "Nenhum carregamento encontrado" : "Nenhum carregamento em andamento"}</strong>
+            <p>${isVisitor() ? "Não há carregamentos disponíveis para visualização." : "Todos os carregamentos cadastrados já foram finalizados. Novos registros aparecerão aqui após o cadastro."}</p>
           </div>
         `;
         return;
@@ -3355,8 +3371,8 @@
 
     function renderDetail() {
       const panel = document.getElementById("detailPanel");
-      const rawS = shipments.find(item => item.id === selectedId && (Number(item.currentStep) < 7 || isAdmin()))
-        || shipments.find(item => Number(item.currentStep) < 7);
+      const rawS = shipments.find(item => item.id === selectedId && (Number(item.currentStep) < 7 || isAdmin() || isVisitor()))
+        || shipments.find(item => Number(item.currentStep) < 7 || isVisitor());
 
       if (!rawS) {
         panel.classList.remove("laudos-yellow");
