@@ -2163,7 +2163,7 @@
       { title: "1. Chegada do Veículo", desc: "Registro de entrada na portaria / pátio", actionLabel: "Registrar Chegada" },
       { title: "2. Avaliação / Inspeção", desc: "Vistoria de limpeza, odor, umidade e condições do veículo", actionLabel: "Aprovar Vistoria" },
       { title: "3. Carregamento (Operação)", desc: "Embarque de Big Bags ou bombeamento de Sebo", actionLabel: "Concluir Carregamento" },
-      { title: "4. Documentação de Qualidade (CQ)", desc: "Emissão do Certificado de Análise / Laudo técnico", actionLabel: "Marcar CQ Pronto" },
+      { title: "4. Aguardando Liberação da Qualidade", desc: "Emissão do Certificado de Análise / Laudo técnico", actionLabel: "Marcar Qualidade Liberada" },
       { title: "5. Faturamento (NF-e)", desc: "Envio dos dados de pesagem para emissão fiscal", actionLabel: "Enviar p/ Faturamento" },
       { title: "6. Liberação de Saída (Docs prontos)", desc: "NF-e, CT-e e lacres conferidos e disponíveis", actionLabel: "Confirmar Docs Prontos" },
       { title: "7. Saída / Veículo Liberado", desc: "Entrega da documentação ao motorista e saída da unidade", actionLabel: "Liberar Saída" }
@@ -2318,7 +2318,7 @@
         return `Etapa atualizada: ${SHORT_STEP_NAMES[completedStep] || "checklist"}`;
       }
       if (Boolean(previous.rejected) !== Boolean(current.rejected)) return current.rejected ? "Inspeção reprovada" : "Inspeção reaberta";
-      if (Boolean(previous.awaitingLaudos) !== Boolean(current.awaitingLaudos)) return current.awaitingLaudos ? "Marcado aguardando laudos" : "Laudos atualizados";
+      if (Boolean(previous.awaitingLaudos) !== Boolean(current.awaitingLaudos)) return current.awaitingLaudos ? "Marcado aguardando laudos / drenagem" : "Laudos / drenagem atualizados";
       const labels = {
         cavalo: "placa", ordemPedido: "pedido", motorista: "motorista", transportadora: "transportadora",
         destino: "cliente/destino", detalheCarga: "quantidade/volume", obs: "observações", times: "horários",
@@ -3241,12 +3241,12 @@
 
     function getShortStatusLabel(s) {
       if (s.rejected) return { text: "REPROVADO (Vistoria)", color: "#dc2626" };
-      if (isLaudosYellowActive(s)) return { text: "AGUARDANDO LAUDOS", color: "#a16207" };
+      if (isLaudosYellowActive(s)) return { text: "AGUARDANDO LAUDOS / DRENAGEM", color: "#a16207" };
       if (s.currentStep >= 7) return { text: "Liberado", color: "#059669" };
       if (s.currentStep === 0) return { text: "Aguard. Chegada", color: "#64748b" };
       if (s.currentStep === 1) return { text: "Avaliação / Inspeção", color: "#059669" };
       if (s.currentStep === 2) return { text: `Em Carregamento (${computeYardTime(s)})`, color: "#d97706" };
-      if (s.currentStep === 3) return { text: "Aguard. Qualidade (CQ)", color: "#d97706" };
+      if (s.currentStep === 3) return { text: "Aguard. Liberação da Qualidade", color: "#d97706" };
       if (s.currentStep === 4) return { text: "Faturamento (NF-e)", color: "#059669" };
       if (s.currentStep === 5) return { text: "Aguardando Docs", color: "#d97706" };
       return { text: "Aguardando Saída", color: "#059669" };
@@ -3445,7 +3445,7 @@
                   ${s.awaitingLaudos ? "checked" : ""}
                   onchange="toggleAwaitingLaudos('${escapeAttr(s.id)}', this.checked)"
                 />
-                AGUARDANDO LAUDOS (Deixa carga em amarelo até clicar em Marcar CQ Pronto)
+                AGUARDANDO LAUDOS / DRENAGEM (Deixa carga em amarelo até marcar a qualidade como liberada)
               </label>
               ${s.awaitingLaudos ? `<span style="font-size:11px; font-weight:700; color:#854d0e;">⚠️ Carga destacada em amarelo</span>` : ""}
             </div>
@@ -3995,7 +3995,7 @@
         if (idx === 2) {
           extraInfo = `<div style="font-size:11px; color:#1e40af; margin-top:3px;">Início: <strong>${escapeHtml(s.loadingStartTime || "--:--")}</strong> | Término: <strong>${escapeHtml(s.loadingEndTime || "--:--")}</strong></div>`;
         } else if (idx === 3) {
-          extraInfo = `<div style="font-size:11px; color:${s.awaitingLaudos ? "#a16207" : "#475569"}; margin-top:3px;">Status Laudos: <strong>${s.awaitingLaudos ? "AGUARDANDO LAUDOS" : "Normal / Liberado"}</strong></div>`;
+          extraInfo = `<div style="font-size:11px; color:${s.awaitingLaudos ? "#a16207" : "#475569"}; margin-top:3px;">Status Laudos: <strong>${s.awaitingLaudos ? "AGUARDANDO LAUDOS / DRENAGEM" : "Normal / Liberado"}</strong></div>`;
         }
 
         const statusBadge = s.rejected && idx === 1
