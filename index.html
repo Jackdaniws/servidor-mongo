@@ -3326,7 +3326,7 @@
 
     function renderDetail() {
       const panel = document.getElementById("detailPanel");
-      const rawS = shipments.find(item => item.id === selectedId && Number(item.currentStep) < 7)
+      const rawS = shipments.find(item => item.id === selectedId && (Number(item.currentStep) < 7 || isAdmin()))
         || shipments.find(item => Number(item.currentStep) < 7);
 
       if (!rawS) {
@@ -3928,6 +3928,16 @@
       switchView("report");
     }
 
+    function openFinishedShipmentEditor(id) {
+      if (!isAdmin()) {
+        showToast("Apenas ADM pode editar carregamentos finalizados.", false);
+        return;
+      }
+      selectedId = id;
+      switchView("list");
+      renderDetail();
+    }
+
     function renderReport() {
       const listEl = document.getElementById("reportList");
       const mainEl = document.getElementById("reportMain");
@@ -4022,7 +4032,10 @@
               <h2>📄 Relatório de Carregamento — #${escapeHtml(s.id)}</h2>
               <p>Vinculado exclusivamente ao carregamento #${escapeHtml(s.id)} • Placa ${escapeHtml(displayMissing(s.cavalo))} • Ordem/Pedido ${escapeHtml(ordemLabel)}</p>
             </div>
-            <button type="button" class="btn-outline" onclick="window.print()">🖨️ Imprimir Relatório</button>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              ${isAdmin() ? '<button type="button" class="btn-primary" onclick="openFinishedShipmentEditor(&quot;' + escapeAttr(s.id) + '&quot;)">✏️ Editar informações (ADM)</button>' : ""}
+              <button type="button" class="btn-outline" onclick="window.print()">🖨️ Imprimir Relatório</button>
+            </div>
           </div>
 
           <div class="report-meta-grid">
