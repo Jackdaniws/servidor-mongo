@@ -1986,7 +1986,7 @@
   <!-- Sub Nav -->
   <nav class="subnav">
     <div class="nav-links">
-      <div class="nav-link active" id="nav-home" onclick="switchView('home')">🏠 Painel Inicial</div>
+      <div class="nav-link active" id="nav-home" onclick="switchView('home')">🏠 Cadastro</div>
       <div class="nav-link" id="nav-list" onclick="switchView('list')">📋 Lista de Carregamentos</div>
       <div class="nav-link" id="nav-report" onclick="switchView('report')">📄 Relatório de Carregamento</div>
     </div>
@@ -3335,8 +3335,8 @@
         panel.innerHTML = `
           <div class="empty-state" style="margin:auto;">
             <strong>Nenhum carregamento selecionado</strong>
-            <p>Cadastre um veículo no <strong>Painel Inicial</strong> para visualizar os detalhes e o checklist de 7 etapas.</p>
-            <button class="btn-primary" style="margin-top:8px;" onclick="switchView('home')">+ Ir para Painel Inicial</button>
+            <p>Cadastre um veículo no <strong>Cadastro</strong> para visualizar os detalhes e o checklist de 7 etapas.</p>
+            <button class="btn-primary" style="margin-top:8px;" onclick="switchView('home')">+ Ir para Cadastro</button>
           </div>
         `;
         return;
@@ -3971,7 +3971,7 @@
         mainEl.innerHTML = `
           <div class="empty-state" style="margin:auto;">
             <strong>Nenhum relatório disponível</strong>
-            <p>Cadastre um carregamento no Painel Inicial para gerar o relatório único do veículo.</p>
+            <p>Cadastre um carregamento na tela Cadastro para gerar o relatório único do veículo.</p>
           </div>
         `;
         return;
