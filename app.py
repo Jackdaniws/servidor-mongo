@@ -438,6 +438,9 @@ def api_shipments():
         latest = carregamentos.find_one(sort=[("updated_at", -1)])
         return jsonify({"updated_at": latest.get("updated_at") if latest else None, "shipments": shipments}), 200
 
+    if str(user.get("role", "")).strip().upper() == "VISITANTE":
+        return jsonify({"ok": False, "error": "Usuários visitantes têm acesso somente para visualizar carregamentos."}), 403
+
     payload = request.get_json(silent=True)
     if not isinstance(payload, dict) or not isinstance(payload.get("shipments"), list):
         return jsonify({"ok": False, "error": "O campo shipments deve ser uma lista."}), 400
