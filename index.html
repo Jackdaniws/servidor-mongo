@@ -2375,9 +2375,12 @@
       const homeNav = document.getElementById("nav-home");
       const homeView = document.getElementById("view-home");
       const newShipmentButton = document.querySelector(".btn-new");
+      const filterTabs = document.querySelector(".filter-tabs");
       if (homeNav) homeNav.style.display = visitor ? "none" : "";
       if (homeView) homeView.style.display = visitor ? "none" : "";
       if (newShipmentButton) newShipmentButton.style.display = visitor ? "none" : "";
+      if (filterTabs) filterTabs.style.display = visitor ? "none" : "";
+      if (visitor) currentFilter = "all";
       const avatar = document.getElementById("userAvatar");
       const nameEl = document.getElementById("userNameLabel");
       const roleEl = document.getElementById("userRoleLabel");
