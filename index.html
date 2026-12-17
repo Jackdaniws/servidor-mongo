@@ -2285,6 +2285,35 @@
       return Number.isNaN(date.getTime()) ? null : date;
     }
 
+    function toDateTimeLocalValue(value) {
+      const date = parseLocalDateTime(value);
+      if (!date) return "";
+      const pad = n => String(n).padStart(2, "0");
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    }
+
+    async function updateStageTimestamp(id, stepIdx, value) {
+      if (!isAdmin()) { showToast("Apenas ADM pode corrigir as datas das etapas.", false); return; }
+      const s = shipments.find(item => item.id === id);
+      if (!s || stepIdx < 0 || stepIdx > 6) return;
+      if (!value) { showToast("Informe uma data e horário válidos.", false); renderDetail(); return; }
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) { showToast("Data e horário inválidos.", false); return; }
+      const pad = n => String(n).padStart(2, "0");
+      const dateText = `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      const norm = normalizeShipment(s);
+      norm.timestamps[stepIdx] = dateText;
+      norm.times[stepIdx] = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      Object.assign(s, norm);
+      if (stepIdx === 6 && s.currentStep >= 7) s.dataLiberacao = dateText;
+      s.lastUpdate = `${getCurrentDateTimeStr()} — data da Etapa ${stepIdx + 1} corrigida por ADM (${currentUser?.name || "ADM"})`;
+      if (!Array.isArray(s.activityLog)) s.activityLog = [];
+      s.activityLog.push({action: `Data/hora da Etapa ${stepIdx + 1} corrigida para ${dateText}`, user: currentUser?.name || "ADM", at: getCurrentDateTimeStr()});
+      renderAllViews();
+      await saveShipmentsToServer();
+      showToast(`Data da Etapa ${stepIdx + 1} atualizada.`, true);
+    }
+
     function getDelayInfo(s) {
       if (!s || Number(s.currentStep) >= 7 || s.rejected) return null;
       const thresholds = { 1: 45, 2: 120, 3: 60, 4: 90, 5: 60, 6: 45 };
@@ -3417,6 +3446,18 @@
               <button class="btn-reopen" ${stepDisAttr} onclick="reopenInspection('${escapeAttr(s.id)}')">Reabrir Inspeção</button>
             </div>
           `;
+        }
+
+        if (isAdmin()) {
+          const adminDateValue = toDateTimeLocalValue(dateTimeLabel);
+          rightContent += `
+            <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <label style="font-size:11px;font-weight:700;color:#475569;">Corrigir data/hora (ADM):
+                <input type="datetime-local" value="${escapeAttr(adminDateValue)}"
+                  onchange="updateStageTimestamp('${escapeAttr(s.id)}', ${idx}, this.value)"
+                  style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;" />
+              </label>
+            </div>`;
         }
 
         let extraControlsHtml = "";
