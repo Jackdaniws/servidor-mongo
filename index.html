@@ -1988,7 +1988,6 @@
     <div class="nav-links">
       <div class="nav-link active" id="nav-home" onclick="switchView('home')">🏠 Painel Inicial</div>
       <div class="nav-link" id="nav-list" onclick="switchView('list')">📋 Lista de Carregamentos</div>
-      <div class="nav-link" id="nav-history" onclick="switchView('history')">🕒 Histórico / Estoque</div>
       <div class="nav-link" id="nav-report" onclick="switchView('report')">📄 Relatório de Carregamento</div>
     </div>
     <div class="clock" id="liveClock">--:--</div>
@@ -2141,39 +2140,7 @@
   </section>
 
   <!-- VIEW 3: HISTÓRICO / ESTOQUE (Carregamentos Finalizados) -->
-  <section class="view-section" id="view-history">
-    <div class="home-dashboard">
-      <div class="kpi-grid" id="historyKpiGrid"></div>
-
-      <div class="panel-box">
-        <div class="panel-box-header">
-          <div>
-            <h2>📦 Histórico de Carregamentos Finalizados & Baixa de Estoque</h2>
-            <p>Todos os veículos que concluíram a Etapa 7 (Saída / Veículo Liberado) aparecem automaticamente aqui</p>
-          </div>
-          <div class="history-toolbar">
-            <select id="historyTypeFilter" onchange="renderHistory()">
-              <option value="ALL">Todos os Tipos</option>
-              <option value="FARINHA">Apenas FARINHA</option>
-              <option value="SEBO">Apenas SEBO</option>
-              <option value="FARINHA EXPORTAÇÃO">FARINHA EXPORTAÇÃO</option>
-              <option value="FARINHA MI">FARINHA MI</option>
-              <option value="SEBO EXPORTAÇÃO">SEBO EXPORTAÇÃO</option>
-              <option value="SEBO MI">SEBO MI</option>
-            </select>
-            <input type="text" id="historySearch" placeholder="Buscar placa, pedido, motorista, transportadora, cliente..." oninput="renderHistory()" />
-            <button class="btn-outline" onclick="exportHistoryCSV()">⬇️ Exportar CSV</button>
-          </div>
-        </div>
-
-        <div id="historyTableContainer"></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- VIEW 4: RELATÓRIO DE CARREGAMENTO -->
-  <section class="view-section" id="view-report">
-    <div class="report-layout">
+  <section class="view-section" id="vieass="report-layout">
       <aside class="report-sidebar">
         <div class="sidebar-search">
           <input type="text" id="reportSearch" placeholder="Buscar placa, pedido, motorista, transportadora, cliente..." oninput="renderReport()" />
@@ -2832,7 +2799,6 @@
       renderHome();
       renderList();
       renderDetail();
-      renderHistory();
       renderReport();
     }
 
@@ -2961,10 +2927,6 @@
         document.getElementById("nav-list").classList.add("active");
         renderList();
         renderDetail();
-      } else if (viewName === "history") {
-        document.getElementById("view-history").classList.add("active");
-        document.getElementById("nav-history").classList.add("active");
-        renderHistory();
       } else if (viewName === "report") {
         document.getElementById("view-report").classList.add("active");
         document.getElementById("nav-report").classList.add("active");
