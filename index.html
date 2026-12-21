@@ -3123,11 +3123,9 @@
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
         const data = await response.json();
-        scheduledOrders = Array.isArray(data.orders) ? data.orders.filter(item =>
-          String(item.ordem_pedido || "").trim()
-        ) : [];
+        scheduledOrders = Array.isArray(data.orders) ? data.orders : [];
 
-        datalist.innerHTML = scheduledOrders.map(item =>
+        datalist.innerHTML = scheduledOrders.filter(item => String(item.ordem_pedido || "").trim()).map(item =>
           `<option value="${escapeAttr(item.ordem_pedido)}">${escapeHtml(item.produto || "")} • ${escapeHtml(item.cliente || item.destino || "")} • ${escapeHtml(item.data_embarque || "")}</option>`
         ).join("");
         renderScheduledOrders();
@@ -3186,7 +3184,7 @@
 
       const rows = filtered.map(item => `
         <tr>
-          <td><span class="scheduled-order">${escapeHtml(item.ordem_pedido || "—")}</span></td>
+          <td><span class="scheduled-order">${escapeHtml(String(item.ordem_pedido || "").trim() || "****")}</span></td>
           <td><span class="scheduled-date">${escapeHtml(item.data_embarque || "—")}</span></td>
           <td><span class="badge ${String(item.produto || "").toUpperCase().includes("SEBO") ? "badge-sebo" : "badge-farinha"}">${escapeHtml(item.produto || "—")}</span></td>
           <td>${escapeHtml(item.cliente || "—")}</td>
