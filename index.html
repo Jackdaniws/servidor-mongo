@@ -2114,14 +2114,13 @@
             </div>
 
             <div class="form-group">
-              <label for="fOrdemPedido">Ordem / Pedido *</label>
+              <label for="fOrdemPedido">Ordem / Pedido</label>
               <input
                 type="text"
                 id="fOrdemPedido"
                 list="fOrdemPedidoOptions"
                 placeholder="Digite ou selecione uma ordem programada"
                 autocomplete="off"
-                required
                 oninput="handleScheduledOrderInput()"
                 onchange="handleScheduledOrderInput()"
               />
@@ -2129,8 +2128,8 @@
             </div>
 
             <div class="form-group">
-              <label for="fTipo">Tipo do Produto</label>
-              <select id="fTipo" onchange="updateFormProductFromType()">
+              <label for="fTipo">Tipo do Produto *</label>
+              <select id="fTipo" required onchange="updateFormProductFromType()">
                 <option value="FARINHA EXPORTAÇÃO">FARINHA EXPORTAÇÃO</option>
                 <option value="FARINHA MI">FARINHA MI</option>
                 <option value="SEBO EXPORTAÇÃO">SEBO EXPORTAÇÃO</option>
@@ -2171,6 +2170,12 @@
             <div class="form-group full">
               <label for="fObs">Observações Iniciais (Portaria / Vistoria)</label>
               <input type="text" id="fObs" placeholder="Ex: Veículo aguardando no pátio externo..." />
+            </div>
+
+            <div class="form-group full">
+              <label for="fFotosChegada">Fotos do veículo na chegada (opcional, até 3)</label>
+              <input type="file" id="fFotosChegada" accept="image/*" multiple onchange="atualizarSelecaoFotosVeiculo()" />
+              <span id="fFotosChegadaStatus" class="autofill-hint">Você poderá visualizar ou baixar as fotos no detalhe do carregamento.</span>
             </div>
 
             <div class="form-actions">
@@ -3296,6 +3301,8 @@
       document.getElementById("vehicleForm").reset();
       const hintEl = document.getElementById("autofillHint");
       if (hintEl) hintEl.textContent = "";
+      const photoStatus = document.getElementById("fFotosChegadaStatus");
+      if (photoStatus) photoStatus.textContent = "Você poderá visualizar ou baixar as fotos no detalhe do carregamento.";
       if (currentUser?.name) {
         document.getElementById("fOperador").value = currentUser.name;
       }
@@ -3304,6 +3311,19 @@
 
     async function handleCreateShipment(e) {
       e.preventDefault();
+
+      const photoFiles = Array.from(document.getElementById("fFotosChegada").files || []);
+      if (photoFiles.length > 3) {
+        showToast("Escolha no máximo 3 fotos do veículo.", false);
+        return;
+      }
+      const fotosChegada = [];
+      try {
+        for (const file of photoFiles) fotosChegada.push(await comprimirFotoVeiculo(file));
+      } catch (error) {
+        showToast(error.message || "Não foi possível preparar as fotos.", false);
+        return;
+      }
 
       const cavalo = document.getElementById("fCavalo").value.trim().toUpperCase();
       const ordemPedido = document.getElementById("fOrdemPedido").value.trim();
@@ -3315,17 +3335,19 @@
       const destino = document.getElementById("fDestino").value.trim();
       const operador = document.getElementById("fOperador").value.trim() || currentUser?.name || "Operador Expedição";
       const obs = document.getElementById("fObs").value.trim();
-
-      const maxNum = shipments.reduce((max, s) => Math.max(max, parseInt(s.id, 10) || 4200), 4200);
-      const newId = String(maxNum + 1);
+      const selectedProgramacao = scheduledOrders.find(item =>
+        String(item.ordem_pedido || "").trim().toLocaleLowerCase("pt-BR") === ordemPedido.toLocaleLowerCase("pt-BR")
+      ) || null;
       const nowTime = getCurrentTimeStr();
       const nowDateTime = getCurrentDateTimeStr();
       const today = getCurrentDateStr();
 
       const newShipment = normalizeShipment({
-        id: newId,
+        id: "",
         dataRegistro: today,
         dataLiberacao: null,
+        dataProgramada: selectedProgramacao?.data_embarque || "",
+        programacaoId: selectedProgramacao?._id || "",
         cavalo,
         ordemPedido,
         carreta: ordemPedido,
@@ -3354,18 +3376,105 @@
           "Aguardando liberação final"
         ],
         obs,
+        fotosChegada,
         rejected: false,
         rejectedReason: null,
         rejectedAt: null,
         lastUpdate: `${nowDateTime} por ${operador}`
       });
 
+      let createResult;
+      try {
+        const response = await fetch(`${API_URL}/create`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ shipment: newShipment })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+          showLoginScreen("Sua sessão expirou. Entre novamente para registrar o carregamento.");
+          return;
+        }
+        if (!response.ok || !data.id) {
+          showToast(data.error || "Não foi possível registrar o carregamento no servidor.", false);
+          return;
+        }
+        createResult = data;
+      } catch (_) {
+        showToast("Sem conexão com o servidor. O carregamento não foi registrado.", false);
+        return;
+      }
+      newShipment.id = String(createResult.id);
+      newShipment._server_updated_at = createResult.updated_at || null;
+
       shipments.unshift(newShipment);
-      selectedId = newId;
+      selectedId = newShipment.id;
       resetVehicleForm();
       switchView("list");
-      showToast(`Veículo ${cavalo} (#${newId}) registrado em ${nowDateTime}! Etapa 1 concluída.`, false);
+      showToast(`Veículo ${cavalo} (#${newShipment.id}) registrado em ${nowDateTime}! Etapa 1 concluída.`, false);
       await saveShipmentsToServer();
+    }
+
+    function atualizarSelecaoFotosVeiculo() {
+      const files = Array.from(document.getElementById("fFotosChegada").files || []);
+      const status = document.getElementById("fFotosChegadaStatus");
+      if (files.length > 3) {
+        status.textContent = "Foram escolhidos mais de 3 arquivos. Remova fotos para continuar (máximo 3).";
+      } else {
+        status.textContent = files.length
+          ? `${files.length} foto(s) escolhida(s): ${files.map(file => file.name).join(", ")}`
+          : "Você poderá visualizar ou baixar as fotos no detalhe do carregamento.";
+      }
+    }
+
+    async function comprimirFotoVeiculo(file) {
+      if (!file.type.startsWith("image/")) throw new Error("Selecione apenas arquivos de imagem.");
+      const bitmap = await createImageBitmap(file);
+      let scale = Math.min(1, 1440 / Math.max(bitmap.width, bitmap.height));
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        const quality = Math.max(0.42, 0.78 - attempt * 0.08);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
+        if (blob && blob.size <= 350 * 1024) {
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(new Error("Falha ao ler uma foto."));
+            reader.readAsDataURL(blob);
+          });
+          bitmap.close();
+          return dataUrl;
+        }
+        scale *= 0.78;
+      }
+      bitmap.close();
+      throw new Error(`A foto "${file.name}" ficou grande demais. Escolha outra imagem menor.`);
+    }
+
+    function fotoVeiculoSegura(value) {
+      if (typeof value !== "string") return "";
+      return /^data:image[/](?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value) ? value : "";
+    }
+
+    function renderFotosVeiculo(fotos, shipmentId) {
+      const validas = (Array.isArray(fotos) ? fotos : []).map(fotoVeiculoSegura).filter(Boolean);
+      if (!validas.length) return "";
+      return `
+        <div class="section-label">Fotos da chegada (${validas.length})</div>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 18px;">
+          ${validas.map((src, index) => `
+            <div style="width:min(220px, 100%);">
+              <a href="${src}" target="_blank" rel="noopener noreferrer" aria-label="Abrir foto ${index + 1}">
+                <img src="${src}" alt="Foto ${index + 1} do veículo" loading="lazy" style="width:100%;height:150px;object-fit:cover;border-radius:10px;border:1px solid #cbd5e1;background:#f1f5f9;" />
+              </a>
+              <a href="${src}" download="carregamento-${escapeAttr(shipmentId)}-foto-${index + 1}.jpg" class="btn-outline" style="display:inline-flex;margin-top:6px;text-decoration:none;">⬇ Baixar foto ${index + 1}</a>
+            </div>
+          `).join("")}
+        </div>
+      `;
     }
 
     function renderHome() {
@@ -3776,10 +3885,13 @@
             <div class="meta-row"><span>Transportadora: </span><strong>${escapeHtml(displayMissing(s.transportadora))}</strong></div>
             <div class="meta-row"><span>Tipo Produto: </span><strong>${escapeHtml(displayMissing(s.tipo))}</strong></div>
             <div class="meta-row"><span>Destino: </span><strong>${escapeHtml(displayMissing(s.destino))}</strong></div>
+            <div class="meta-row"><span>Data programada: </span><strong>${escapeHtml(displayMissing(s.dataProgramada))}</strong></div>
             <div class="meta-row"><span>Chegada: </span><strong>${escapeHtml(s.timestamps[0] || s.times[0] || "--:--")}</strong></div>
             <div class="meta-row"><span>Operador: </span><strong>${escapeHtml(displayMissing(s.operador))}</strong></div>
           </div>
         </div>
+
+        ${renderFotosVeiculo(s.fotosChegada, s.id)}
 
         ${adminUser ? `
           <div class="panel-box" style="margin-top:14px; border:1px solid #93c5fd;">
