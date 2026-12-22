@@ -1,12 +1,13 @@
 import os
 import hmac
 import hashlib
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from bson import ObjectId
 from bson.errors import InvalidId
 from flask import Flask, request, jsonify, session, send_file
-from pymongo import MongoClient, ASCENDING
+from pymongo import MongoClient, ASCENDING, ReturnDocument
 from pymongo.errors import PyMongoError, DuplicateKeyError
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -44,6 +45,7 @@ COLECOES_PERMITIDAS = {
 
 usuarios = db["usuarios"]
 carregamentos = db["carregamentos"]
+contadores = db["_contadores_app"]
 notificacoes = db["notificacoes"]
 try:
     usuarios.create_index([("usuario", ASCENDING)], unique=True)
@@ -304,6 +306,27 @@ def usuario_autenticado():
     return user
 
 
+def proximo_id_carregamento() -> str:
+    maior_id = 4200
+    for documento in carregamentos.find({}, {"id": 1}):
+        try:
+            maior_id = max(maior_id, int(str(documento.get("id", ""))))
+        except (TypeError, ValueError):
+            continue
+
+    contadores.update_one(
+        {"_id": "carregamentos"},
+        {"$max": {"valor": maior_id}},
+        upsert=True,
+    )
+    resultado = contadores.find_one_and_update(
+        {"_id": "carregamentos"},
+        {"$inc": {"valor": 1}},
+        return_document=ReturnDocument.AFTER,
+    )
+    return str(resultado["valor"])
+
+
 @app.route("/api/admin/users", methods=["GET"])
 def api_admin_list_users():
     user = usuario_autenticado()
@@ -421,6 +444,53 @@ def api_programacao_carregamento():
     return jsonify({"ok": True, "orders": orders}), 200
 
 
+@app.route("/api/shipments/create", methods=["POST"])
+def api_create_shipment():
+    user = usuario_autenticado()
+    if not user:
+        return jsonify({"ok": False, "error": "Não autenticado."}), 401
+    if str(user.get("role", "")).strip().upper() == "VISITANTE":
+        return jsonify({"ok": False, "error": "Usuários visitantes têm acesso somente para visualizar carregamentos."}), 403
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"ok": False, "error": "Envie os dados do carregamento."}), 400
+    shipment = payload.get("shipment", payload)
+    if not isinstance(shipment, dict):
+        return jsonify({"ok": False, "error": "Dados do carregamento inválidos."}), 400
+    shipment = dict(shipment)
+    shipment.pop("_id", None)
+    shipment.pop("id", None)
+    if not str(shipment.get("cavalo", "")).strip() or not str(shipment.get("tipo", "")).strip():
+        return jsonify({"ok": False, "error": "Informe a placa do cavalo e o tipo do produto."}), 400
+
+    photos = shipment.get("fotosChegada", [])
+    if not isinstance(photos, list) or len(photos) > 3:
+        return jsonify({"ok": False, "error": "Envie no máximo 3 fotos."}), 400
+    photo_pattern = re.compile(r"^data:image/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$")
+    if any(not isinstance(photo, str) or len(photo) > 500_000 or not photo_pattern.fullmatch(photo) for photo in photos):
+        return jsonify({"ok": False, "error": "Uma foto está inválida ou grande demais."}), 400
+
+    try:
+        shipment_id = proximo_id_carregamento()
+        order = carregamentos.count_documents({})
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+        shipment.update({"id": shipment_id, "_order": order, "updated_at": now})
+        carregamentos.insert_one(shipment)
+    except DuplicateKeyError:
+        return jsonify({"ok": False, "error": "Conflito ao gerar o número do carregamento. Tente novamente."}), 409
+
+    notification = criar_notificacao_carregamento(
+        shipment_id, shipment, "step_completed", 1, STEP_NAMES[0], user
+    )
+    return jsonify({
+        "ok": True,
+        "id": shipment_id,
+        "updated_at": now,
+        "notification": notification,
+    }), 201
+
+
 @app.route("/api/shipments", methods=["GET", "POST"])
 def api_shipments():
     user = usuario_autenticado()
@@ -429,11 +499,14 @@ def api_shipments():
 
     if request.method == "GET":
         documents = list(carregamentos.find().sort([("_order", ASCENDING), ("id", ASCENDING)]))
+        include_photos = request.args.get("include_photos", "true").strip().lower() != "false"
         shipments = []
         for document in documents:
             item = serializar_doc(document)
             item["_server_updated_at"] = item.pop("updated_at", None)
             item.pop("_order", None)
+            if not include_photos:
+                item.pop("fotosChegada", None)
             shipments.append(item)
         latest = carregamentos.find_one(sort=[("updated_at", -1)])
         return jsonify({"updated_at": latest.get("updated_at") if latest else None, "shipments": shipments}), 200
@@ -460,8 +533,8 @@ def api_shipments():
         item.pop("updated_at", None)
         item.pop("_order", None)
         existing = carregamentos.find_one({"id": shipment_id})
-        if not existing and (not str(item.get("cavalo", "")).strip() or not str(item.get("ordemPedido", item.get("carreta", ""))).strip()):
-            return jsonify({"ok": False, "error": "Placa do Cavalo e Ordem / Pedido são obrigatórios para novos carregamentos."}), 400
+        if not existing and (not str(item.get("cavalo", "")).strip() or not str(item.get("tipo", "")).strip()):
+            return jsonify({"ok": False, "error": "Placa do Cavalo e Tipo do Produto são obrigatórios para novos carregamentos."}), 400
         try:
             current_step = int(item.get("currentStep", 0) or 0)
         except (TypeError, ValueError):
