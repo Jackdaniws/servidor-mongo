@@ -2267,6 +2267,18 @@
       <div class="scheduled-table-wrap" id="scheduledTableContainer">
         <div class="empty-state"><strong>Carregando programações...</strong></div>
       </div>
+
+      <div class="panel-box" style="margin-top:18px;">
+        <div class="panel-box-header">
+          <div>
+            <h2>🚛 Carregamentos em andamento e realizados</h2>
+            <p>Ordens vinculadas a carregamentos saem da programação e ficam acompanháveis aqui.</p>
+          </div>
+        </div>
+        <div class="scheduled-table-wrap" id="scheduledShipmentsContainer">
+          <div class="empty-state"><strong>Carregando carregamentos...</strong></div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -2961,6 +2973,7 @@
       renderList();
       renderDetail();
       renderReport();
+      renderScheduledOrders();
     }
 
     async function loadShipmentsFromServer() {
@@ -3142,21 +3155,33 @@
       }
     }
 
+    function scheduledOrderKey(value) {
+      return normalizeSearchText(value).replace(/[^a-z0-9]/g, "");
+    }
+
     function renderScheduledOrders() {
       const summary = document.getElementById("scheduledSummary");
       const container = document.getElementById("scheduledTableContainer");
+      const shipmentsContainer = document.getElementById("scheduledShipmentsContainer");
       if (!summary || !container) return;
 
       const query = normalizeSearchText(document.getElementById("scheduledSearch")?.value || "");
-      const total = scheduledOrders.length;
-      const farinha = scheduledOrders.filter(item => String(item.produto || "").toUpperCase().includes("FARINHA")).length;
-      const sebo = scheduledOrders.filter(item => String(item.produto || "").toUpperCase().includes("SEBO")).length;
+      const linkedOrders = new Set(
+        shipments
+          .map(shipment => scheduledOrderKey(shipment.ordemPedido))
+          .filter(Boolean)
+      );
+      const availableOrders = scheduledOrders.filter(item =>
+        !linkedOrders.has(scheduledOrderKey(item.ordem_pedido))
+      );
+      const farinha = availableOrders.filter(item => String(item.produto || "").toUpperCase().includes("FARINHA")).length;
+      const sebo = availableOrders.filter(item => String(item.produto || "").toUpperCase().includes("SEBO")).length;
 
       summary.innerHTML = `
         <div class="kpi-card">
-          <span class="kpi-label">Total programado</span>
-          <span class="kpi-value">${total}</span>
-          <span class="kpi-sub">Ordens cadastradas no banco</span>
+          <span class="kpi-label">Ordens disponíveis</span>
+          <span class="kpi-value">${availableOrders.length}</span>
+          <span class="kpi-sub">Ainda sem carregamento vinculado</span>
         </div>
         <div class="kpi-card">
           <span class="kpi-label">Programações de farinha</span>
@@ -3170,7 +3195,7 @@
         </div>
       `;
 
-      const filtered = scheduledOrders.filter(item => {
+      const filtered = availableOrders.filter(item => {
         const searchable = [
           item.ordem_pedido, item.data_embarque, item.produto,
           item.cliente, item.destino, item.data_email
@@ -3181,36 +3206,90 @@
       if (!filtered.length) {
         container.innerHTML = `
           <div class="empty-state">
-            <strong>${total ? "Nenhuma programação encontrada" : "Nenhum carregamento programado"}</strong>
-            <p>${total ? "Tente pesquisar por outra ordem, produto, cliente ou destino." : "Quando uma programação for cadastrada, ela aparecerá automaticamente nesta aba."}</p>
+            <strong>${availableOrders.length ? "Nenhuma programação encontrada" : "Nenhuma ordem disponível para carregamento"}</strong>
+            <p>${availableOrders.length
+              ? "Tente pesquisar por outra ordem, produto, cliente ou destino."
+              : "As ordens vinculadas a carregamentos aparecem na seção de andamento e realizados abaixo."}</p>
+          </div>`;
+      } else {
+        const rows = filtered.map(item => `
+          <tr>
+            <td><span class="scheduled-order">${escapeHtml(String(item.ordem_pedido || "").trim() || "****")}</span></td>
+            <td><span class="scheduled-date">${escapeHtml(item.data_embarque || "—")}</span></td>
+            <td><span class="badge ${String(item.produto || "").toUpperCase().includes("SEBO") ? "badge-sebo" : "badge-farinha"}">${escapeHtml(item.produto || "—")}</span></td>
+            <td>${escapeHtml(item.cliente || "—")}</td>
+            <td>${escapeHtml(item.destino || "—")}</td>
+            <td><span class="scheduled-updated">${escapeHtml(item.data_email || "—")}</span></td>
+          </tr>
+        `).join("");
+
+        container.innerHTML = `
+          <table class="scheduled-table">
+            <thead>
+              <tr>
+                <th>Ordem / Pedido</th>
+                <th>Data de embarque</th>
+                <th>Produto</th>
+                <th>Cliente</th>
+                <th>Destino</th>
+                <th>Recebido em</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>`;
+      }
+
+      if (!shipmentsContainer) return;
+      const trackedShipments = shipments
+        .filter(shipment => {
+          if (!query) return true;
+          return shipmentSearchText(shipment).includes(query);
+        })
+        .sort((a, b) => Number(a.currentStep) - Number(b.currentStep) || String(a.id).localeCompare(String(b.id)));
+
+      if (!trackedShipments.length) {
+        shipmentsContainer.innerHTML = `
+          <div class="empty-state">
+            <strong>${shipments.length ? "Nenhum carregamento encontrado" : "Nenhum carregamento iniciado"}</strong>
+            <p>${shipments.length
+              ? "Tente pesquisar por outra ordem, placa, produto, cliente ou destino."
+              : "Quando uma ordem programada virar carregamento, ela aparecerá aqui."}</p>
           </div>`;
         return;
       }
 
-      const rows = filtered.map(item => `
-        <tr>
-          <td><span class="scheduled-order">${escapeHtml(String(item.ordem_pedido || "").trim() || "****")}</span></td>
-          <td><span class="scheduled-date">${escapeHtml(item.data_embarque || "—")}</span></td>
-          <td><span class="badge ${String(item.produto || "").toUpperCase().includes("SEBO") ? "badge-sebo" : "badge-farinha"}">${escapeHtml(item.produto || "—")}</span></td>
-          <td>${escapeHtml(item.cliente || "—")}</td>
-          <td>${escapeHtml(item.destino || "—")}</td>
-          <td><span class="scheduled-updated">${escapeHtml(item.data_email || "—")}</span></td>
-        </tr>
-      `).join("");
+      const shipmentRows = trackedShipments.map(shipment => {
+        const completed = Number(shipment.currentStep) >= 7;
+        const status = shipment.rejected
+          ? { text: "Reprovado", color: "#dc2626" }
+          : completed
+            ? { text: "Finalizado", color: "#059669" }
+            : { text: "Em andamento", color: "#d97706" };
+        const order = String(shipment.ordemPedido || "").trim() || "—";
+        return `
+          <tr>
+            <td><strong>#${escapeHtml(shipment.id)}</strong></td>
+            <td><strong>${escapeHtml(displayMissing(shipment.cavalo))}</strong></td>
+            <td>${escapeHtml(order)}</td>
+            <td><span class="badge ${shipment.produto === "FARINHA" ? "badge-farinha" : "badge-sebo"}">${escapeHtml(shipment.tipo || shipment.produto || "—")}</span></td>
+            <td>${escapeHtml(shipment.destino || "—")}</td>
+            <td><span style="font-weight:700;color:${status.color};">${status.text}</span><br/><span style="font-size:11px;color:#64748b;">Etapa ${Math.min(Number(shipment.currentStep) || 0, 7)}/7</span></td>
+          </tr>`;
+      }).join("");
 
-      container.innerHTML = `
+      shipmentsContainer.innerHTML = `
         <table class="scheduled-table">
           <thead>
             <tr>
+              <th>Carregamento</th>
+              <th>Placa</th>
               <th>Ordem / Pedido</th>
-              <th>Data de embarque</th>
               <th>Produto</th>
-              <th>Cliente</th>
-              <th>Destino</th>
-              <th>Recebido em</th>
+              <th>Cliente / Destino</th>
+              <th>Status</th>
             </tr>
           </thead>
-          <tbody>${rows}</tbody>
+          <tbody>${shipmentRows}</tbody>
         </table>`;
     }
 
