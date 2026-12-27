@@ -542,7 +542,7 @@ def api_shipments():
         if current_step >= 7:
             finalized_shipment_ids.add(shipment_id)
         if existing:
-            protected_fields = ("cavalo", "ordemPedido", "carreta", "tipo", "produto", "detalheCarga", "motorista", "transportadora", "destino", "operador")
+            protected_fields = ("cavalo", "ordemPedido", "carreta", "tipo", "produto", "detalheCarga", "numeroConteiner", "motorista", "transportadora", "destino", "operador")
             changed_main_fields = any(existing.get(key) != item.get(key) for key in protected_fields)
             if changed_main_fields and str(user.get("role", "")).strip().upper() != "ADM":
                 return jsonify({"ok": False, "error": "Apenas ADM pode alterar os dados principais de um carregamento já criado."}), 403
