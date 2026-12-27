@@ -2075,6 +2075,7 @@
       <div class="nav-link" id="nav-list" onclick="switchView('list')">📋 Lista de Carregamentos</div>
       <div class="nav-link" id="nav-report" onclick="switchView('report')">📄 Relatório de Carregamento</div>
       <div class="nav-link" id="nav-scheduled" onclick="switchView('scheduled')">📅 Programação de Carregamentos</div>
+      <div class="nav-link" id="nav-active-loads" onclick="switchView('active-loads')">🚛 Andamento / Finalizados</div>
     </div>
     <div class="clock" id="liveClock">--:--</div>
   </nav>
@@ -2249,14 +2250,14 @@
     </div>
   </section>
 
-  <!-- VIEW: PROGRAMAÇÃO DE CARREGAMENTOS -->
+  <!-- VIEW: PROGRAMAÇÃO DE CARREGAMENTOS AINDA NÃO INICIADOS -->
   <section class="view-section" id="view-scheduled">
     <div class="scheduled-view">
       <div>
         <div class="panel-box-header" style="margin-bottom:14px;">
           <div>
             <h2>📅 Programação de Carregamentos</h2>
-            <p>Consulta das programações cadastradas no banco de dados.</p>
+            <p>Ordens programadas que ainda não têm um carregamento iniciado.</p>
           </div>
         </div>
         <div class="scheduled-summary" id="scheduledSummary"></div>
@@ -2272,17 +2273,27 @@
       <div class="scheduled-table-wrap" id="scheduledTableContainer">
         <div class="empty-state"><strong>Carregando programações...</strong></div>
       </div>
+    </div>
+  </section>
 
-      <div class="panel-box" style="margin-top:18px;">
-        <div class="panel-box-header">
-          <div>
-            <h2>🚛 Carregamentos em andamento e realizados</h2>
-            <p>Ordens vinculadas a carregamentos saem da programação e ficam acompanháveis aqui.</p>
-          </div>
+  <!-- VIEW: CARREGAMENTOS INICIADOS -->
+  <section class="view-section" id="view-active-loads">
+    <div class="scheduled-view">
+      <div class="panel-box-header">
+        <div>
+          <h2>🚛 Carregamentos em andamento e finalizados</h2>
+          <p>Todos os carregamentos já iniciados, incluindo os reprovados.</p>
         </div>
-        <div class="scheduled-table-wrap" id="scheduledShipmentsContainer">
-          <div class="empty-state"><strong>Carregando carregamentos...</strong></div>
-        </div>
+        <button type="button" class="btn-primary" onclick="loadShipmentsFromServer()">↻ Atualizar carregamentos</button>
+      </div>
+      <div class="scheduled-toolbar">
+        <input class="scheduled-search" id="activeShipmentsSearch" type="search"
+          placeholder="Buscar carregamento, ordem, placa, produto ou destino..."
+          oninput="renderTrackedShipments()" />
+      </div>
+      <div class="scheduled-summary" id="activeShipmentsSummary"></div>
+      <div class="scheduled-table-wrap" id="activeShipmentsContainer">
+        <div class="empty-state"><strong>Carregando carregamentos...</strong></div>
       </div>
     </div>
   </section>
@@ -2979,6 +2990,7 @@
       renderDetail();
       renderReport();
       renderScheduledOrders();
+      renderTrackedShipments();
     }
 
     async function loadShipmentsFromServer() {
@@ -3120,6 +3132,10 @@
         document.getElementById("nav-scheduled").classList.add("active");
         renderScheduledOrders();
         loadScheduledOrders();
+      } else if (viewName === "active-loads") {
+        document.getElementById("view-active-loads").classList.add("active");
+        document.getElementById("nav-active-loads").classList.add("active");
+        renderTrackedShipments();
       }
     }
 
@@ -3167,26 +3183,26 @@
     function renderScheduledOrders() {
       const summary = document.getElementById("scheduledSummary");
       const container = document.getElementById("scheduledTableContainer");
-      const shipmentsContainer = document.getElementById("scheduledShipmentsContainer");
       if (!summary || !container) return;
 
       const query = normalizeSearchText(document.getElementById("scheduledSearch")?.value || "");
       const linkedOrders = new Set(
         shipments
-          .map(shipment => scheduledOrderKey(shipment.ordemPedido))
+          .map(shipment => scheduledOrderKey(shipment.ordemPedido || shipment.carreta))
           .filter(Boolean)
       );
-      const availableOrders = scheduledOrders.filter(item =>
-        !linkedOrders.has(scheduledOrderKey(item.ordem_pedido))
-      );
-      const farinha = availableOrders.filter(item => String(item.produto || "").toUpperCase().includes("FARINHA")).length;
+      const availableOrders = scheduledOrders.filter(item => {
+        const orderKey = scheduledOrderKey(item.ordem_pedido);
+        return orderKey && !linkedOrders.has(orderKey);
+      });
+      const farinha = availableOrders.filter(item => String(item.produto || "").toUpperCase().includes("FARINHA") || String(item.produto || "").toUpperCase().includes("FCO")).length;
       const sebo = availableOrders.filter(item => String(item.produto || "").toUpperCase().includes("SEBO")).length;
 
       summary.innerHTML = `
         <div class="kpi-card">
-          <span class="kpi-label">Ordens disponíveis</span>
+          <span class="kpi-label">Carregamentos pendentes</span>
           <span class="kpi-value">${availableOrders.length}</span>
-          <span class="kpi-sub">Ainda sem carregamento vinculado</span>
+          <span class="kpi-sub">Ordens sem carregamento iniciado</span>
         </div>
         <div class="kpi-card">
           <span class="kpi-label">Programações de farinha</span>
@@ -3211,71 +3227,86 @@
       if (!filtered.length) {
         container.innerHTML = `
           <div class="empty-state">
-            <strong>${availableOrders.length ? "Nenhuma programação encontrada" : "Nenhuma ordem disponível para carregamento"}</strong>
+            <strong>${availableOrders.length ? "Nenhuma programação encontrada" : "Nenhum carregamento pendente"}</strong>
             <p>${availableOrders.length
               ? "Tente pesquisar por outra ordem, produto, cliente ou destino."
-              : "As ordens vinculadas a carregamentos aparecem na seção de andamento e realizados abaixo."}</p>
-          </div>`;
-      } else {
-        const rows = filtered.map(item => `
-          <tr>
-            <td><span class="scheduled-order">${escapeHtml(String(item.ordem_pedido || "").trim() || "****")}</span></td>
-            <td><span class="scheduled-date">${escapeHtml(item.data_embarque || "—")}</span></td>
-            <td><span class="badge ${String(item.produto || "").toUpperCase().includes("SEBO") ? "badge-sebo" : "badge-farinha"}">${escapeHtml(item.produto || "—")}</span></td>
-            <td>${escapeHtml(item.cliente || "—")}</td>
-            <td>${escapeHtml(item.destino || "—")}</td>
-            <td><span class="scheduled-updated">${escapeHtml(item.data_email || "—")}</span></td>
-          </tr>
-        `).join("");
-
-        container.innerHTML = `
-          <table class="scheduled-table">
-            <thead>
-              <tr>
-                <th>Ordem / Pedido</th>
-                <th>Data de embarque</th>
-                <th>Produto</th>
-                <th>Cliente</th>
-                <th>Destino</th>
-                <th>Recebido em</th>
-              </tr>
-            </thead>
-            <tbody>${rows}</tbody>
-          </table>`;
-      }
-
-      if (!shipmentsContainer) return;
-      const trackedShipments = shipments
-        .filter(shipment => {
-          if (!query) return true;
-          return shipmentSearchText(shipment).includes(query);
-        })
-        .sort((a, b) => Number(a.currentStep) - Number(b.currentStep) || String(a.id).localeCompare(String(b.id)));
-
-      if (!trackedShipments.length) {
-        shipmentsContainer.innerHTML = `
-          <div class="empty-state">
-            <strong>${shipments.length ? "Nenhum carregamento encontrado" : "Nenhum carregamento iniciado"}</strong>
-            <p>${shipments.length
-              ? "Tente pesquisar por outra ordem, placa, produto, cliente ou destino."
-              : "Quando uma ordem programada virar carregamento, ela aparecerá aqui."}</p>
+              : scheduledOrders.length
+                ? "Todas as ordens programadas já têm um carregamento iniciado. Consulte a aba Andamento / Finalizados."
+                : "Nenhuma ordem programada foi encontrada no banco de dados."}</p>
           </div>`;
         return;
       }
 
-      const shipmentRows = trackedShipments.map(shipment => {
+      const rows = filtered.map(item => `
+        <tr>
+          <td><span class="scheduled-order">${escapeHtml(String(item.ordem_pedido || "").trim() || "****")}</span></td>
+          <td><span class="scheduled-date">${escapeHtml(item.data_embarque || "—")}</span></td>
+          <td><span class="badge ${String(item.produto || "").toUpperCase().includes("SEBO") ? "badge-sebo" : "badge-farinha"}">${escapeHtml(item.produto || "—")}</span></td>
+          <td>${escapeHtml(item.cliente || "—")}</td>
+          <td>${escapeHtml(item.destino || "—")}</td>
+          <td><span class="scheduled-updated">${escapeHtml(item.data_email || "—")}</span></td>
+        </tr>
+      `).join("");
+
+      container.innerHTML = `
+        <table class="scheduled-table">
+          <thead>
+            <tr>
+              <th>Ordem / Pedido</th>
+              <th>Data de embarque</th>
+              <th>Produto</th>
+              <th>Cliente</th>
+              <th>Destino</th>
+              <th>Recebido em</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
+
+    function renderTrackedShipments() {
+      const summary = document.getElementById("activeShipmentsSummary");
+      const container = document.getElementById("activeShipmentsContainer");
+      if (!summary || !container) return;
+
+      const query = normalizeSearchText(document.getElementById("activeShipmentsSearch")?.value || "");
+      const inProgress = shipments.filter(shipment => Number(shipment.currentStep) < 7 && !shipment.rejected).length;
+      const completed = shipments.filter(shipment => Number(shipment.currentStep) >= 7 && !shipment.rejected).length;
+      const rejected = shipments.filter(shipment => Boolean(shipment.rejected)).length;
+
+      summary.innerHTML = `
+        <div class="kpi-card"><span class="kpi-label">Em andamento</span><span class="kpi-value" style="color:#d97706;">${inProgress}</span><span class="kpi-sub">Carregamentos iniciados</span></div>
+        <div class="kpi-card"><span class="kpi-label">Finalizados</span><span class="kpi-value" style="color:#059669;">${completed}</span><span class="kpi-sub">Etapas concluídas</span></div>
+        <div class="kpi-card"><span class="kpi-label">Reprovados</span><span class="kpi-value" style="color:#dc2626;">${rejected}</span><span class="kpi-sub">Reprovados na inspeção</span></div>
+      `;
+
+      const filtered = shipments
+        .filter(shipment => !query || shipmentSearchText(shipment).includes(query))
+        .sort((a, b) => Number(a.currentStep) - Number(b.currentStep) || String(a.id).localeCompare(String(b.id)));
+
+      if (!filtered.length) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <strong>${shipments.length ? "Nenhum carregamento encontrado" : "Nenhum carregamento iniciado"}</strong>
+            <p>${shipments.length
+              ? "Tente pesquisar por outra ordem, placa, produto, cliente ou destino."
+              : "Os carregamentos registrados aparecerão aqui."}</p>
+          </div>`;
+        return;
+      }
+
+      const rows = filtered.map(shipment => {
         const completed = Number(shipment.currentStep) >= 7;
         const status = shipment.rejected
           ? { text: "Reprovado", color: "#dc2626" }
           : completed
             ? { text: "Finalizado", color: "#059669" }
             : { text: "Em andamento", color: "#d97706" };
-        const order = String(shipment.ordemPedido || "").trim() || "—";
         return `
           <tr>
             <td><strong>#${escapeHtml(shipment.id)}</strong></td>
             <td><strong>${escapeHtml(displayMissing(shipment.cavalo))}</strong></td>
-            <td>${escapeHtml(order)}</td>
+            <td>${escapeHtml(String(shipment.ordemPedido || shipment.carreta || "").trim() || "—")}</td>
             <td><span class="badge ${shipment.produto === "FARINHA" ? "badge-farinha" : "badge-sebo"}">${escapeHtml(shipment.tipo || shipment.produto || "—")}</span></td>
             <td>${escapeHtml(shipment.numeroConteiner || "—")}</td>
             <td>${escapeHtml(shipment.destino || "—")}</td>
@@ -3283,20 +3314,13 @@
           </tr>`;
       }).join("");
 
-      shipmentsContainer.innerHTML = `
+      container.innerHTML = `
         <table class="scheduled-table">
-          <thead>
-            <tr>
-              <th>Carregamento</th>
-              <th>Placa</th>
-              <th>Ordem / Pedido</th>
-              <th>Produto</th>
-              <th>Número do contêiner</th>
-              <th>Cliente / Destino</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>${shipmentRows}</tbody>
+          <thead><tr>
+            <th>Carregamento</th><th>Placa</th><th>Ordem / Pedido</th>
+            <th>Produto</th><th>Número do contêiner</th><th>Cliente / Destino</th><th>Status</th>
+          </tr></thead>
+          <tbody>${rows}</tbody>
         </table>`;
     }
 
